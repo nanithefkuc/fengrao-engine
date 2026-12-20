@@ -2094,3 +2094,288 @@ fn wwb_non_unit_leading_and_lower_terms_with_erasures() {
     assert_eq!(o2.erasures(), 2);
     assert_eq!(decode_word::<F7>(&w2), vec![Elem::<F7>::ZERO; 6]);
 }
+
+#[test]
+fn matrix_decoder_erasure_guards_merge_tail_and_parallel_preflight() {
+    let f7 = |x: u8| Elem::<F7>::from_raw(u64::from(x % 7));
+    let pts: Vec<Elem<F7>> = (1..=6).map(f7).collect();
+    let sg = NumericalSemigroup::new(&[1], 6, od_limits()).expect("sg");
+    let ap = AperyRelations::<F7>::new(&sg, &[], od_limits()).expect("ap");
+    let alg = SemigroupAlgebra::from_apery(sg, ap, od_limits()).expect("alg");
+    let table = OrderTable::from_semigroup(&alg, od_limits()).expect("table");
+    let eval = EvaluationTable::from_apery_values(&alg, &pts, &[], od_limits()).expect("eval");
+    let checks = CheckMask::from_indices(table.syndrome_horizon(), &[0, 1, 2, 3]).expect("c4"); // d_FR = 5, max_erasures = 4, max_errors = 2
+    let dec = Decoder::new(table.clone(), checks.clone(), eval.clone(), fr_limits()).expect("dec");
+    let mut ws = dec.workspace().expect("ws");
+
+    // 1. TooManyErasures on decode_with_erasures_into and decode_syndromes_with_erasures_into.
+    let mut w = encode_word(&[Elem::<F7>::ZERO; 6]);
+    assert!(matches!(
+        dec.decode_with_erasures_into(&mut w, &[0, 1, 2, 3, 4], &mut ws),
+        Err(Error::TooManyErasures {
+            count: 5,
+            max_erasures: 4
+        })
+    ));
+    assert!(matches!(
+        dec.decode_syndromes_with_erasures_into(&[Elem::<F7>::ZERO; 4], &[0, 1, 2, 3, 4], &mut ws),
+        Err(Error::TooManyErasures {
+            count: 5,
+            max_erasures: 4
+        })
+    ));
+
+    // 2. Unflagged error at index 5 with erasure at index 0 (exercises merge_sorted_disjoint tail).
+    let err = apply_error_to_zero(6, &[(0, f7(2)), (5, f7(4))]);
+    let mut w_tail = encode_word(&err);
+    let out_tail = dec
+        .decode_with_erasures_into(&mut w_tail, &[0], &mut ws)
+        .expect("tail merge");
+    assert_eq!(out_tail.positions(), &[0, 5]);
+    assert_eq!(out_tail.magnitudes(), &[f7(2), f7(4)]);
+
+    // 3. Unflagged error at index 0 with erasure at index 5 (opposite tail).
+    let err2 = apply_error_to_zero(6, &[(0, f7(3)), (5, f7(6))]);
+    let mut w_tail2 = encode_word(&err2);
+    let out_tail2 = dec
+        .decode_with_erasures_into(&mut w_tail2, &[5], &mut ws)
+        .expect("opposite tail merge");
+    assert_eq!(out_tail2.positions(), &[0, 5]);
+    assert_eq!(out_tail2.magnitudes(), &[f7(3), f7(6)]);
+
+    // 4. Parallel batch preflight checks (foreign workspace & length mismatches under feature = "parallel").
+    #[cfg(feature = "parallel")]
+    {
+        let dec2 = Decoder::new(table, checks, eval, fr_limits()).expect("dec2");
+        let mut ws_foreign = [dec2.workspace().expect("ws2")];
+        let mut w_b = encode_word(&[Elem::<F7>::ZERO; 6]);
+        let mut res = [Err(Error::DecodingFailed)];
+        let p1 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut words: [&mut [u8]; 1] = [&mut w_b];
+            dec.decode_batch_par_into(&mut words, &mut ws_foreign, &mut res);
+        }));
+        assert!(p1.is_err());
+
+        let mut ws_foreign2 = [dec2.workspace().expect("ws2b")];
+        let mut w_b2 = encode_word(&[Elem::<F7>::ZERO; 6]);
+        let mut res2 = [Err(Error::DecodingFailed)];
+        let er: [&[usize]; 1] = [&[0]];
+        let p2 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut words: [&mut [u8]; 1] = [&mut w_b2];
+            dec.decode_batch_with_erasures_par_into(&mut words, &er, &mut ws_foreign2, &mut res2);
+        }));
+        assert!(p2.is_err());
+    }
+}
+
+#[test]
+fn matrix_validation_errors_and_large_solver_ladder() {
+    let f7 = |x: u8| Elem::<F7>::from_raw(u64::from(x % 7));
+    let one = Elem::<F7>::ONE;
+
+    // 1. OrderTable with an unknown stage having nu(u) == 0 -> InvalidCheckMask.
+    let cells_hole: [CellSpec<'_, F7>; 4] = [
+        Some((0, one, &[])),
+        Some((1, one, &[])),
+        Some((1, one, &[])),
+        Some((2, one, &[])),
+    ];
+    let table_hole = OrderTable::from_cells(2, 2, 4, &cells_hole, od_limits()).expect("hole");
+    assert_eq!(table_hole.nu(3), 0);
+    let checks_hole = CheckMask::from_indices(4, &[0, 1, 2]).expect("c012");
+    assert!(matches!(
+        Completer::new(table_hole.clone(), checks_hole, fr_limits()),
+        Err(Error::InvalidCheckMask { .. })
+    ));
+    let checks_wrong_h = CheckMask::from_indices(3, &[0, 1]).expect("c_wrong");
+    assert!(matches!(
+        Completer::new(table_hole, checks_wrong_h, fr_limits()),
+        Err(Error::InvalidCheckMask { .. })
+    ));
+
+    // 2. Evaluation validation errors: horizon < point_count, basis_count < required,
+    //    product-expansion violation, and non-spanning duplicate points.
+    let sg = NumericalSemigroup::new(&[1], 4, od_limits()).expect("sg4");
+    let ap = AperyRelations::<F7>::new(&sg, &[], od_limits()).expect("ap4");
+    let alg = SemigroupAlgebra::from_apery(sg, ap, od_limits()).expect("alg4");
+    let table4 = OrderTable::from_semigroup(&alg, od_limits()).expect("table4");
+    let checks4 = CheckMask::from_indices(table4.syndrome_horizon(), &[0, 1]).expect("c4");
+    let h4 = table4.syndrome_horizon();
+
+    // horizon < point_count
+    let too_many_pts: Vec<Elem<F7>> = (0..=h4).map(|i| f7((i % 7) as u8)).collect();
+    let eval_wide =
+        EvaluationTable::from_apery_values(&alg, &too_many_pts, &[], od_limits()).expect("wide");
+    assert!(matches!(
+        Decoder::new(table4.clone(), checks4.clone(), eval_wide, fr_limits()),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    // basis_count < required
+    let row0 = [one; 4];
+    let row1 = [f7(1), f7(2), f7(3), f7(4)];
+    let eval_short = EvaluationTable::from_rows(&[&row0, &row1], od_limits()).expect("short");
+    assert!(matches!(
+        Decoder::new(table4.clone(), checks4.clone(), eval_short, fr_limits()),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    // Product-expansion mismatch (corrupt basis row 2)
+    let pts4 = [f7(1), f7(2), f7(3), f7(4)];
+    let eval_ok = EvaluationTable::from_apery_values(&alg, &pts4, &[], od_limits()).expect("ok");
+    let mut bad_rows: Vec<Vec<Elem<F7>>> = (0..eval_ok.basis_count())
+        .map(|r| (0..4).map(|p| eval_ok.eval_at(r, p)).collect())
+        .collect();
+    bad_rows[2][0] = bad_rows[2][0].add(one);
+    let bad_slices: Vec<&[Elem<F7>]> = bad_rows.iter().map(Vec::as_slice).collect();
+    let eval_bad = EvaluationTable::from_rows(&bad_slices, od_limits()).expect("bad");
+    assert!(matches!(
+        Decoder::new(table4.clone(), checks4.clone(), eval_bad, fr_limits()),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    // Duplicate evaluation points: satisfies algebraic expansion, fails rank == n spanning check!
+    let dup_pts = [f7(1), f7(1), f7(2), f7(3)];
+    let eval_dup = EvaluationTable::from_apery_values(&alg, &dup_pts, &[], od_limits()).expect("d");
+    assert!(matches!(
+        Decoder::new(table4, checks4, eval_dup, fr_limits()),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    // 3. Large solver ladder (max_erasures = 10 -> SolveLadder buckets 4, 8, 10) over F_13!
+    type F13 = FiniteField<13, 1, Residue>;
+    let f13 = |x: u8| Elem::<F13>::from_raw(u64::from(x % 13));
+    let sg12 = NumericalSemigroup::new(&[1], 12, od_limits()).expect("sg12");
+    let ap12 = AperyRelations::<F13>::new(&sg12, &[], od_limits()).expect("ap12");
+    let alg12 = SemigroupAlgebra::from_apery(sg12, ap12, od_limits()).expect("alg12");
+    let table12 = OrderTable::from_semigroup(&alg12, od_limits()).expect("table12");
+    let pts12: Vec<Elem<F13>> = (1..=12).map(f13).collect();
+    let eval12 = EvaluationTable::from_apery_values(&alg12, &pts12, &[], od_limits()).expect("e12");
+    let known10: Vec<usize> = (0..10).collect();
+    let checks10 = CheckMask::from_indices(table12.syndrome_horizon(), &known10).expect("checks10");
+    let dec12 = Decoder::new(table12, checks10, eval12, fr_limits()).expect("dec12");
+    assert_eq!(dec12.max_errors(), 5);
+    assert_eq!(dec12.max_erasures(), 10);
+    let mut ws12 = dec12.workspace().expect("ws12");
+
+    // 5 unflagged errors (exercises bucket 8)
+    let err5 = apply_error_to_zero(
+        12,
+        &[
+            (0, f13(2)),
+            (2, f13(5)),
+            (5, f13(7)),
+            (8, f13(11)),
+            (11, f13(3)),
+        ],
+    );
+    let mut w5 = encode_word(&err5);
+    let out5 = dec12.decode_into(&mut w5, &mut ws12).expect("5 errors");
+    assert_eq!(out5.positions(), &[0, 2, 5, 8, 11]);
+    assert_eq!(decode_word::<F13>(&w5), vec![Elem::<F13>::ZERO; 12]);
+
+    // 9 pure erasures (exercises bucket 10)
+    let er9: Vec<(usize, Elem<F13>)> = (0..9).map(|i| (i, f13((i as u8) + 1))).collect();
+    let err9 = apply_error_to_zero(12, &er9);
+    let mut w9 = encode_word(&err9);
+    let er_pos: Vec<usize> = (0..9).collect();
+    let out9 = dec12
+        .decode_with_erasures_into(&mut w9, &er_pos, &mut ws12)
+        .expect("9 erasures");
+    assert_eq!(out9.positions(), er_pos.as_slice());
+    assert_eq!(out9.unflagged_errors(), 0);
+    assert_eq!(decode_word::<F13>(&w9), vec![Elem::<F13>::ZERO; 12]);
+
+    // 4. Fast Path A (t_prime == 0 && rho > 0) + merge_sorted_disjoint `else` branch
+    //    (elliptic `<2, 3>` conjugate erasures give pivot rows [0, 2] while unflagged
+    //    error gives footprint [1], interleaving b[ib] < a[ia]!)
+    let sg_e = NumericalSemigroup::new(&[2, 3], 18, od_limits()).expect("sg_e");
+    let ap_e =
+        AperyRelations::<F7>::new(&sg_e, &[(1, 1, &[AperyTerm::new(0, 3, one)])], od_limits())
+            .expect("ap_e");
+    let alg_e = SemigroupAlgebra::from_apery(sg_e, ap_e, od_limits()).expect("alg_e");
+    let tab_e = OrderTable::from_semigroup(&alg_e, od_limits()).expect("tab_e");
+    // Points (t^2, t^3) for t = 0..6 over GF(7): t=1 => (1, 1), t=6 => (1, 6) share x = 1!
+    let ex: Vec<Elem<F7>> = (0..7u8).map(|t| f7((t * t) % 7)).collect();
+    let ey: Vec<Elem<F7>> = (0..7u8).map(|t| f7((t * t * t) % 7)).collect();
+    let eval_e = EvaluationTable::from_apery_values(&alg_e, &ex, &[&ey], od_limits()).expect("ee");
+    let checks_e =
+        CheckMask::from_indices(tab_e.syndrome_horizon(), &[0, 1, 2, 3, 4, 5, 6, 7]).expect("ce");
+    let dec_e = Decoder::new(tab_e.clone(), checks_e.clone(), eval_e, fr_limits()).expect("dec_e");
+    let mut ws_e = dec_e.workspace().expect("ws_e");
+
+    // Fast Path A: 1 erasure, 0 unflagged errors (t_limit >= 1, t_prime == 0)
+    let mut w_a = encode_word(&apply_error_to_zero(7, &[(2, f7(4))]));
+    let out_a = dec_e
+        .decode_with_erasures_into(&mut w_a, &[2], &mut ws_e)
+        .expect("fast path A");
+    assert_eq!(out_a.positions(), &[2]);
+    assert_eq!(out_a.unflagged_errors(), 0);
+    assert_eq!(decode_word::<F7>(&w_a), vec![Elem::<F7>::ZERO; 7]);
+
+    // Conjugate erasures at t=1 and t=6 (both have x=1 => erasure pivots [0, 2]) + 1 unflagged error at t=3!
+    let mut w_m = encode_word(&apply_error_to_zero(
+        7,
+        &[(1, f7(2)), (3, f7(5)), (6, f7(3))],
+    ));
+    let out_m = dec_e
+        .decode_with_erasures_into(&mut w_m, &[1, 6], &mut ws_e)
+        .expect("conjugate merge_sorted_disjoint");
+    assert_eq!(out_m.positions(), &[1, 3, 6]);
+    assert_eq!(out_m.magnitudes(), &[f7(2), f7(5), f7(3)]);
+    assert_eq!(decode_word::<F7>(&w_m), vec![Elem::<F7>::ZERO; 7]);
+
+    // 5. Out-of-radius corrupted syndrome sweep on WB and WWB completers (exercises
+    //    Boyer-Moore vote disagreement `balance -= 1`, tie/fail `DecodingFailed`).
+    let comp_wb = Completer::new(tab_e, checks_e.clone(), fr_limits()).expect("comp_wb");
+    let mut ws_wb = comp_wb.workspace().expect("ws_wb");
+    let k_wb = checks_e.known_indices().len();
+    for seed in 1u64..80 {
+        let mut s = seed;
+        let syn: Vec<Elem<F7>> = (0..k_wb)
+            .map(|_| {
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                f7((s % 7) as u8)
+            })
+            .collect();
+        let _ = comp_wb.complete_syndromes_into(&syn, &mut ws_wb);
+    }
+
+    // Small WWB table (3x3 non-WB order table over F_5 with horizon 10) out-of-radius sweep:
+    let f5 = |x: u8| Elem::<F5>::from_raw(u64::from(x % 5));
+    let one5 = Elem::<F5>::ONE;
+    let wwb_grid: [[Option<usize>; 4]; 4] = [
+        [Some(0), Some(1), Some(2), Some(3)],
+        [Some(1), Some(2), Some(4), Some(5)],
+        [Some(2), Some(3), Some(5), Some(6)],
+        [Some(3), Some(4), Some(6), Some(7)],
+    ];
+    let mut wwb_cells: Vec<CellSpec<'_, F5>> = Vec::with_capacity(16);
+    for row in &wwb_grid {
+        for &cell in row {
+            wwb_cells.push(cell.map(|ord| (ord, one5, &[][..])));
+        }
+    }
+    if let Ok(tab_wwb) = OrderTable::from_cells(4, 4, 8, &wwb_cells, od_limits())
+        && tab_wwb.kind() == OrderKind::WeaklyWellBehaving
+    {
+        let c_wwb = CheckMask::from_indices(8, &[0, 1, 2, 3, 4]).expect("c_wwb");
+        if let Ok(comp_wwb) = Completer::new(tab_wwb, c_wwb, fr_limits()) {
+            let mut ws_wwb = comp_wwb.workspace().expect("ws_wwb");
+            for seed in 1u64..80 {
+                let mut s = seed;
+                let syn: Vec<Elem<F5>> = (0..5)
+                    .map(|_| {
+                        s = s
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
+                        f5((s % 5) as u8)
+                    })
+                    .collect();
+                let _ = comp_wwb.complete_syndromes_into(&syn, &mut ws_wwb);
+            }
+        }
+    }
+}

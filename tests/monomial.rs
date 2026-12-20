@@ -1652,4 +1652,188 @@ fn monomial_lex_r2_ideal_violation_and_batch_preflight_coverage() {
     let word_w3 = make_word::<F5>(pts_w2.len(), &[(3, f5(2))]);
     let syn_w3 = known_syndromes_of(&eval_w3, &checks_w3, &word_w3);
     let _ = comp_w3.complete_syndromes_into(&syn_w3, &mut ws_w3);
+
+    // 6. 2-error Sakata BMS on parabola `x^2 = y, x^5 = x` under GradedLex where LM(x^2 - y) = x^2
+    //    reduces via `Reduction::Monomial(y, 1)` inside `acc_add_reduction` (`monomial/bms.rs`).
+    let rel_y2 = poly::<F5, 2>(&[([0, 1], f5(1)), ([2, 0], f5(4))]);
+    let rel_x5_2 = poly::<F5, 2>(&[([5, 0], f5(1)), ([1, 0], f5(4))]);
+    let gb_para = GroebnerBasis::from_generators(
+        MonomialOrder::GradedLex,
+        &[rel_y2, rel_x5_2],
+        OdLimits::default(),
+    )
+    .expect("gb_para");
+    let aq_para = AffineQuotient::from_groebner(gb_para, OdLimits::default()).expect("aq_para");
+    let pts_para: Vec<[Elem<F5>; 2]> = (0u64..5).map(|x| [f5(x), f5((x * x) % 5)]).collect();
+    let eval_para = EvaluationTable::from_affine_points(&aq_para, &pts_para, OdLimits::default())
+        .expect("eval");
+    let checks_para = CheckMask::from_indices(aq_para.grid().len(), &[0, 1, 2, 3]).expect("cp");
+    let dec_para =
+        Decoder::new(aq_para, checks_para, eval_para, Limits::default()).expect("dec_para");
+    let mut ws_para = dec_para.workspace().expect("ws_para");
+    // 2 errors when d_FR >= 5, or 1 error + 1 erasure to force locator promotion through x^2 -> y!
+    let mut w_para = make_word::<F5>(5, &[(1, f5(2)), (4, f5(3))]);
+    let out_para = dec_para
+        .decode_with_erasures_into(&mut w_para, &[1], &mut ws_para)
+        .expect("parabola 1-err 1-erasure");
+    assert_eq!(out_para.positions(), &[1, 4]);
+    assert_eq!(out_para.magnitudes(), &[f5(2), f5(3)]);
+}
+
+#[test]
+fn monomial_validation_guards_lex_univariate_and_zero_radius() {
+    let f7 = |v: u64| Elem::<F7>::from_residue(v).expect("f7");
+    let f5 = |v: u64| Elem::<F5>::from_residue(v).expect("f5");
+
+    // 1. Univariate R = 1 MonomialOrder::Lex with prefix checks (exercises R == 1 Lex
+    //    partitioning + post_grid_indices + 2-error + erasure decoding).
+    let aq_uni = AffineQuotient::<F7, 1>::field_equations(MonomialOrder::Lex, OdLimits::default())
+        .expect("aq_uni");
+    let pts_uni: Vec<[Elem<F7>; 1]> = (0..7).map(|x| [f7(x)]).collect();
+    let eval_uni =
+        EvaluationTable::from_affine_points(&aq_uni, &pts_uni, OdLimits::default()).expect("e1");
+    let checks_uni = CheckMask::from_indices(aq_uni.grid().len(), &[0, 1, 2, 3]).expect("c4");
+    let dec_uni = Decoder::new(
+        aq_uni.clone(),
+        checks_uni,
+        eval_uni.clone(),
+        Limits::default(),
+    )
+    .expect("dec_uni");
+    let mut ws_uni = dec_uni.workspace().expect("ws_uni");
+    let mut w_uni = make_word::<F7>(7, &[(1, f7(3)), (5, f7(6))]);
+    let out_uni = dec_uni
+        .decode_into(&mut w_uni, &mut ws_uni)
+        .expect("uni 2-err");
+    assert_eq!(out_uni.positions(), &[1, 5]);
+    assert_eq!(out_uni.magnitudes(), &[f7(3), f7(6)]);
+    assert!(w_uni.iter().all(|&b| b == 0));
+
+    // 2. Empty CheckMask (horizon == 0) normalization, mismatched horizon, and zero-radius d_FR <= 2.
+    let empty_mask = CheckMask::from_indices(0, &[]).expect("empty0");
+    let comp_empty = Completer::new(aq_uni.clone(), empty_mask, Limits::default()).expect("ce");
+    assert!(comp_empty.designed_distance() <= 2);
+    let wrong_mask = CheckMask::from_indices(3, &[0, 1]).expect("wrong3");
+    assert!(matches!(
+        Completer::new(aq_uni.clone(), wrong_mask, Limits::default()),
+        Err(Error::InvalidCheckMask { .. })
+    ));
+    let mask_d2 = CheckMask::from_indices(aq_uni.grid().len(), &[0]).expect("d2");
+    let dec_d2 =
+        Decoder::new(aq_uni.clone(), mask_d2, eval_uni.clone(), Limits::default()).expect("dec_d2");
+    assert_eq!(dec_d2.designed_distance(), 2);
+    assert_eq!(dec_d2.max_errors(), 0);
+    let mut ws_d2 = dec_d2.workspace().expect("ws_d2");
+    let mut w_er = make_word::<F7>(7, &[(4, f7(5))]);
+    let out_er = dec_d2
+        .decode_with_erasures_into(&mut w_er, &[4], &mut ws_d2)
+        .expect("d2 pure erasure");
+    assert_eq!(out_er.positions(), &[4]);
+    assert_eq!(out_er.magnitudes(), &[f7(5)]);
+
+    // 3. validate_evaluation_table rejection branches:
+    //    (a) basis_count < grid_len -> InsufficientHorizon
+    let row0 = [Elem::<F7>::ONE; 7];
+    let eval_short = EvaluationTable::from_rows(&[&row0], OdLimits::default()).expect("short");
+    let checks_ok = CheckMask::from_indices(aq_uni.grid().len(), &[0, 1, 2, 3]).expect("c_ok");
+    assert!(matches!(
+        Decoder::new(
+            aq_uni.clone(),
+            checks_ok.clone(),
+            eval_short,
+            Limits::default()
+        ),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    //    (b) constant row != 1 -> InvalidEvaluationTable
+    let mut rows_const: Vec<Vec<Elem<F7>>> = (0..eval_uni.basis_count())
+        .map(|r| (0..7).map(|p| eval_uni.eval_at(r, p)).collect())
+        .collect();
+    rows_const[0][0] = f7(2);
+    let rc_slices: Vec<&[Elem<F7>]> = rows_const.iter().map(Vec::as_slice).collect();
+    let eval_bad_const = EvaluationTable::from_rows(&rc_slices, OdLimits::default()).expect("bc");
+    assert!(matches!(
+        Decoder::new(
+            aq_uni.clone(),
+            checks_ok.clone(),
+            eval_bad_const,
+            Limits::default()
+        ),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    //    (c) multiplicative recurrence violation (x^2 row corrupted) -> InvalidEvaluationTable
+    let mut rows_mul: Vec<Vec<Elem<F7>>> = (0..eval_uni.basis_count())
+        .map(|r| (0..7).map(|p| eval_uni.eval_at(r, p)).collect())
+        .collect();
+    rows_mul[2][1] = rows_mul[2][1].add(Elem::<F7>::ONE);
+    let rm_slices: Vec<&[Elem<F7>]> = rows_mul.iter().map(Vec::as_slice).collect();
+    let eval_bad_mul = EvaluationTable::from_rows(&rm_slices, OdLimits::default()).expect("bm");
+    assert!(matches!(
+        Decoder::new(aq_uni, checks_ok, eval_bad_mul, Limits::default()),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    //    (d) ideal relation violation: point (1, 3) does NOT lie on parabola y = x^2 over F_5!
+    let rel_y = poly::<F5, 2>(&[([0, 1], f5(1)), ([2, 0], f5(4))]);
+    let rel_x5 = poly::<F5, 2>(&[([5, 0], f5(1)), ([1, 0], f5(4))]);
+    let gb_p = GroebnerBasis::from_generators(
+        MonomialOrder::GradedLex,
+        &[rel_y, rel_x5],
+        OdLimits::default(),
+    )
+    .expect("gb_p");
+    let aq_p = AffineQuotient::from_groebner(gb_p, OdLimits::default()).expect("aq_p");
+    let bad_pts = [[f5(0), f5(0)], [f5(1), f5(3)], [f5(2), f5(4)]];
+    let bad_rows: Vec<Vec<Elem<F5>>> = (0..aq_p.grid().len())
+        .map(|b| {
+            let exps = aq_p.grid().monomial(b).exponents();
+            bad_pts
+                .iter()
+                .map(|pt| {
+                    let mut val = Elem::<F5>::ONE;
+                    for _ in 0..exps[0] {
+                        val = val.mul(pt[0]);
+                    }
+                    for _ in 0..exps[1] {
+                        val = val.mul(pt[1]);
+                    }
+                    val
+                })
+                .collect()
+        })
+        .collect();
+    let bad_slices: Vec<&[Elem<F5>]> = bad_rows.iter().map(Vec::as_slice).collect();
+    let eval_off = EvaluationTable::from_rows(&bad_slices, OdLimits::default()).expect("off");
+    let checks_p = CheckMask::from_indices(aq_p.grid().len(), &[0, 1, 2]).expect("cp");
+    assert!(matches!(
+        Decoder::new(aq_p, checks_p, eval_off, Limits::default()),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    // 4. Out-of-radius pseudorandom syndrome sweep with and without erasures on F_5^2
+    //    (exercises Boyer-Moore majority vote flip `bal = w - bal` and Case B guards).
+    let aq5 =
+        AffineQuotient::<F5, 2>::field_equations(MonomialOrder::GradedLex, OdLimits::default())
+            .expect("aq5");
+    let c5 = aq5.grid().hyperbolic_check_mask(6).expect("hyp6");
+    let pts5 = affine_space_points::<F5, 2>();
+    let eval5 = EvaluationTable::from_affine_points(&aq5, &pts5, OdLimits::default()).expect("e5");
+    let dec5 = Decoder::new(aq5, c5.clone(), eval5, Limits::default()).expect("dec5");
+    let mut ws5 = dec5.workspace().expect("ws5");
+    let k5 = c5.known_indices().len();
+    for seed in 1u64..120 {
+        let mut s = seed;
+        let syn: Vec<Elem<F5>> = (0..k5)
+            .map(|_| {
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                f5(s % 5)
+            })
+            .collect();
+        let _ = dec5.decode_syndromes_into(&syn, &mut ws5);
+        let _ = dec5.decode_syndromes_with_erasures_into(&syn, &[0], &mut ws5);
+    }
 }
