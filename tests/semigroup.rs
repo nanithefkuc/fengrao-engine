@@ -1980,3 +1980,82 @@ fn small_distance_positive_genus_row0_only_and_workspace_limits() {
         Err(Error::ResourceLimit { .. })
     ));
 }
+
+#[test]
+fn semigroup_validate_csr_horizon_and_check_mask_guards() {
+    let od = OdLimits::default();
+    let limits = Limits::default();
+
+    // 1. checks.horizon() > alg_horizon => InvalidCheckMask
+    let sg_small = NumericalSemigroup::new(&[2, 3], 4, od).expect("sg");
+    let one = Elem::<Gf7>::ONE;
+    let rel11 = [AperyTerm::new(0, 3, one)];
+    let ap_small = AperyRelations::<Gf7>::new(&sg_small, &[(1, 1, &rel11)], od).expect("ap");
+    let alg_small = SemigroupAlgebra::from_apery(sg_small, ap_small, od).expect("alg");
+    let over_mask = CheckMask::contiguous(5).expect("c5");
+    assert!(matches!(
+        Completer::new(alg_small, over_mask, limits),
+        Err(Error::InvalidCheckMask { .. })
+    ));
+
+    // 2. CSR algebra with u_min < conductor and horizon too small => InsufficientHorizon
+    let sg_big = NumericalSemigroup::new(&[4, 5, 6, 7], 3, od).expect("sg_big");
+    let ap_big = AperyRelations::<Gf7>::new(
+        &sg_big,
+        &[
+            (1, 1, &[AperyTerm::new(2, 1, one)]),
+            (1, 2, &[AperyTerm::new(3, 1, one)]),
+            (1, 3, &[AperyTerm::new(0, 3, one)]),
+            (2, 2, &[AperyTerm::new(0, 3, one)]),
+            (2, 3, &[AperyTerm::new(1, 2, one)]),
+            (3, 3, &[AperyTerm::new(2, 2, one)]),
+        ],
+        od,
+    )
+    .expect("ap_big");
+    let alg_big = SemigroupAlgebra::from_apery(sg_big, ap_big, od).expect("alg_big");
+    let csr_trunc = alg_big.to_general_algebra(od).expect("csr_trunc");
+    let c2 = CheckMask::contiguous(2).expect("c2");
+    assert!(matches!(
+        Completer::new(csr_trunc, c2, limits),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    // 3. d_FR = 2 with 0 erasures on nonzero syndrome, TooManyErasures, and d_FR = 1 decode_syndromes_into.
+    let pts: Vec<Elem<Gf7>> = (1..=6).map(fe::<Gf7>).collect();
+    let (rs_alg, rs_eval) = build_rs::<Gf7>(6, &pts);
+    let d2_dec = Decoder::new(
+        rs_alg.clone(),
+        CheckMask::contiguous(1).expect("c1"),
+        rs_eval.clone(),
+        limits,
+    )
+    .expect("d2");
+    let mut d2_ws = d2_dec.workspace().expect("d2_ws");
+    assert_eq!(
+        d2_dec.decode_syndromes_into(&[fe::<Gf7>(3)], &mut d2_ws),
+        Err(Error::DecodingFailed)
+    );
+    let mut w = pack_word::<Gf7>(&[fe::<Gf7>(1); 6]);
+    assert!(matches!(
+        d2_dec.decode_with_erasures_into(&mut w, &[0, 1], &mut d2_ws),
+        Err(Error::TooManyErasures {
+            count: 2,
+            max_erasures: 1
+        })
+    ));
+
+    // d_FR = 1 (mask missing 0) with nonzero syndrome => DecodingFailed
+    let d1_dec = Decoder::new(
+        rs_alg,
+        CheckMask::from_indices(6, &[1]).expect("c1_only"),
+        rs_eval,
+        limits,
+    )
+    .expect("d1");
+    let mut d1_ws = d1_dec.workspace().expect("d1_ws");
+    assert_eq!(
+        d1_dec.decode_syndromes_into(&[fe::<Gf7>(2)], &mut d1_ws),
+        Err(Error::DecodingFailed)
+    );
+}

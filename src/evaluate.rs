@@ -332,3 +332,35 @@ pub(crate) fn estimate_gfm_matrix_bytes<F: FieldBuffer>(
     let meta = checked_mul(rows, size_of::<usize>(), resource)?;
     checked_add(data, meta, resource)
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use fgf::{Elem, FiniteField};
+    use order_domain::eval::EvaluationTable;
+    use order_domain::params::Limits as OdLimits;
+
+    use super::*;
+
+    type Gf7 = FiniteField<7, 1>;
+
+    #[test]
+    fn solve_ladder_empty_zero_and_over_cap() {
+        let mut budget = 0usize;
+        let mut ladder0 = SolveLadder::<Gf7>::new(0, &mut budget, Limits::default()).expect("0");
+        let eval =
+            EvaluationTable::<Gf7>::from_rows(&[&[Elem::<Gf7>::ONE][..]], OdLimits::default())
+                .expect("eval");
+        let mut out = Vec::new();
+        ladder0
+            .solve_error_values(&eval, &[], &[], &[], &mut out)
+            .expect("tau == 0");
+        assert_eq!(out.len(), 0);
+        assert_eq!(
+            ladder0.solve_error_values(&eval, &[0], &[0], &[Elem::<Gf7>::ONE], &mut out),
+            Err(Error::DecodingFailed)
+        );
+        assert!(estimate_gfm_matrix_bytes::<Gf7>(4, 4, "test").is_ok());
+    }
+}

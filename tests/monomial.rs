@@ -1443,3 +1443,213 @@ fn contiguous_full_checks_small_point_count_and_e3_length_panics() {
     }));
     assert!(bad_word.is_err());
 }
+
+#[test]
+fn monomial_lex_r2_ideal_violation_and_batch_preflight_coverage() {
+    let f5 = |v: u64| Elem::<F5>::from_residue(v).expect("f5");
+
+    // 1. MonomialOrder::Lex with R = 2 on x^2 - y = 0, x^5 - x = 0 over F_5
+    //    (also exercises Reduction::Monomial in fold_reduction_into!).
+    let rel_y = poly::<F5, 2>(&[([0, 1], f5(1)), ([2, 0], f5(4))]); // y - x^2
+    let rel_x5 = poly::<F5, 2>(&[([5, 0], f5(1)), ([1, 0], f5(4))]); // x^5 - x
+    let gb_lex = GroebnerBasis::from_generators(
+        MonomialOrder::Lex,
+        &[rel_y.clone(), rel_x5.clone()],
+        OdLimits::default(),
+    )
+    .expect("gb_lex");
+    let aq_lex = AffineQuotient::from_groebner(gb_lex, OdLimits::default()).expect("aq_lex");
+    let pts_lex: Vec<[Elem<F5>; 2]> = (0u64..5).map(|x| [f5(x), f5((x * x) % 5)]).collect();
+    let eval_lex =
+        EvaluationTable::from_affine_points(&aq_lex, &pts_lex, OdLimits::default()).expect("eval");
+    let checks_lex = CheckMask::from_indices(aq_lex.grid().len(), &[0, 1, 2, 3]).expect("checks");
+    let dec_lex = Decoder::new(
+        aq_lex.clone(),
+        checks_lex.clone(),
+        eval_lex.clone(),
+        Limits::default(),
+    )
+    .expect("dec_lex");
+    let mut ws_lex = dec_lex.workspace().expect("ws_lex");
+    let mut word_lex = make_word::<F5>(pts_lex.len(), &[(2, f5(3))]);
+    let out_lex = dec_lex
+        .decode_into(&mut word_lex, &mut ws_lex)
+        .expect("lex 1-err");
+    assert_eq!(out_lex.positions(), &[2]);
+    assert_eq!(out_lex.magnitudes(), &[f5(3)]);
+
+    // 2. Ideal vanishing check failure on a degree >= 2 generator (`x^2 = y` under GradedLex where LM = x^2 -> y,
+    //    so Reduction::Monomial is exercised AND points NOT on the parabola trigger `InvalidEvaluationTable`!).
+    let gb_gl = GroebnerBasis::from_generators(
+        MonomialOrder::GradedLex,
+        &[rel_y, rel_x5],
+        OdLimits::default(),
+    )
+    .expect("gb_gl");
+    let aq_gl = AffineQuotient::from_groebner(gb_gl, OdLimits::default()).expect("aq_gl");
+    let bad_pts = [[f5(1), f5(2)], [f5(2), f5(3)], [f5(3), f5(1)]]; // x^2 != y
+    let bad_row_vecs: Vec<Vec<Elem<F5>>> = (0..aq_gl.grid().len())
+        .map(|b| {
+            let exps = aq_gl.grid().monomial(b).exponents();
+            bad_pts
+                .iter()
+                .map(|p| {
+                    let mut v = Elem::<F5>::ONE;
+                    for _ in 0..exps[0] {
+                        v = v.mul(p[0]);
+                    }
+                    for _ in 0..exps[1] {
+                        v = v.mul(p[1]);
+                    }
+                    v
+                })
+                .collect()
+        })
+        .collect();
+    let bad_row_refs: Vec<&[Elem<F5>]> = bad_row_vecs.iter().map(Vec::as_slice).collect();
+    let bad_eval = EvaluationTable::from_rows(&bad_row_refs, OdLimits::default()).expect("bad");
+    let checks_gl = CheckMask::from_indices(aq_gl.grid().len(), &[0, 1, 2, 3]).expect("checks_gl");
+    let err_ideal = Decoder::new(aq_gl, checks_gl, bad_eval, Limits::default()).unwrap_err();
+    assert!(matches!(err_ideal, Error::InvalidEvaluationTable { .. }));
+
+    // 3. Weighted order with post_grid_indices (low known check ceiling on larger grid).
+    let aq_w = AffineQuotient::<F5, 2>::field_equations(
+        MonomialOrder::Weighted([2, 3]),
+        OdLimits::default(),
+    )
+    .expect("aq_w");
+    let checks_w = CheckMask::from_indices(aq_w.grid().len(), &[0, 1, 2, 3]).expect("cw");
+    let comp_w = Completer::new(aq_w, checks_w, Limits::default()).expect("comp_w");
+    assert!(comp_w.designed_distance() >= 2);
+
+    // 4. Batch E3 preflight panics (length mismatches & foreign workspace token).
+    let dec_other =
+        Decoder::new(aq_lex, checks_lex, eval_lex, Limits::default()).expect("dec_other");
+    let ws_other = dec_other.workspace().expect("ws_other");
+
+    let mut w0 = vec![0u8; pts_lex.len() * F5::BYTES];
+    let mut w1 = vec![0u8; pts_lex.len() * F5::BYTES];
+    let mut res1 = [Err(Error::DecodingFailed)];
+    let mut res2 = [Err(Error::DecodingFailed), Err(Error::DecodingFailed)];
+
+    // words.len() != workspaces.len()
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_arr = [dec_lex.workspace().unwrap()];
+            let mut words: [&mut [u8]; 2] = [&mut w0, &mut w1];
+            dec_lex.decode_batch_into(&mut words, &mut ws_arr, &mut res2);
+        }))
+        .is_err()
+    );
+
+    // words.len() != results.len()
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_arr = [dec_lex.workspace().unwrap(), dec_lex.workspace().unwrap()];
+            let mut words: [&mut [u8]; 2] = [&mut w0, &mut w1];
+            dec_lex.decode_batch_into(&mut words, &mut ws_arr, &mut res1);
+        }))
+        .is_err()
+    );
+
+    // foreign workspace token in batch
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_owned = [ws_other];
+            let mut words2: [&mut [u8]; 1] = [&mut w0];
+            dec_lex.decode_batch_into(&mut words2, &mut ws_owned, &mut res1);
+        }))
+        .is_err()
+    );
+
+    // decode_batch_with_erasures_into length mismatches (erasures, workspaces, results)
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_arr = [dec_lex.workspace().unwrap()];
+            let mut words: [&mut [u8]; 1] = [&mut w0];
+            let er: [&[usize]; 2] = [&[], &[]];
+            dec_lex.decode_batch_with_erasures_into(&mut words, &er, &mut ws_arr, &mut res1);
+        }))
+        .is_err()
+    );
+
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_arr = [dec_lex.workspace().unwrap(), dec_lex.workspace().unwrap()];
+            let mut words: [&mut [u8]; 1] = [&mut w0];
+            let er: [&[usize]; 1] = [&[]];
+            dec_lex.decode_batch_with_erasures_into(&mut words, &er, &mut ws_arr, &mut res1);
+        }))
+        .is_err()
+    );
+
+    assert!(
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut ws_arr = [dec_lex.workspace().unwrap()];
+            let mut words: [&mut [u8]; 1] = [&mut w0];
+            let er: [&[usize]; 1] = [&[]];
+            dec_lex.decode_batch_with_erasures_into(&mut words, &er, &mut ws_arr, &mut res2);
+        }))
+        .is_err()
+    );
+
+    // Tight max_horizon on exterior stages in collect_exterior_stages.
+    let aq_f4 =
+        AffineQuotient::<Gf4, 2>::field_equations(MonomialOrder::GradedLex, OdLimits::default())
+            .expect("gf4^2");
+    let checks_f4 = aq_f4.grid().hyperbolic_check_mask(8).expect("hyp8");
+    let err_stages = Completer::new(
+        aq_f4.clone(),
+        checks_f4.clone(),
+        Limits::default().with_max_horizon(16),
+    );
+    assert!(matches!(err_stages, Err(Error::ResourceLimit { .. })));
+
+    // 5. Out-of-radius arbitrary/corrupted syndrome vectors on GF(4)^2 and Weighted F_5^2
+    //    exercise out-of-radius BMS rejection guards and post_grid_indices completion cleanly.
+    let comp_f4 = Completer::new(aq_f4.clone(), checks_f4.clone(), Limits::default()).expect("c");
+    let mut ws_f4 = comp_f4.workspace().expect("ws");
+    let elems4 = all_field_elems::<Gf4>();
+    let k_len = checks_f4.known_indices().len();
+    for seed in 1u64..40 {
+        let mut s = seed;
+        let bad_syn: Vec<Elem<Gf4>> = (0..k_len)
+            .map(|_| {
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                elems4[(s as usize) % elems4.len()]
+            })
+            .collect();
+        let _ = comp_f4.complete_syndromes_into(&bad_syn, &mut ws_f4);
+    }
+
+    // Complete a 1-error syndrome on a Weighted(2, 3) grid with non-empty `post_grid_indices`.
+    let aq_w2 = AffineQuotient::<F5, 2>::field_equations(
+        MonomialOrder::Weighted([2, 3]),
+        OdLimits::default(),
+    )
+    .expect("aq_w2");
+    let checks_w2 = aq_w2.grid().hyperbolic_check_mask(4).expect("hyp4");
+    let pts_w2 = affine_space_points::<F5, 2>();
+    let eval_w2 =
+        EvaluationTable::from_affine_points(&aq_w2, &pts_w2, OdLimits::default()).expect("eval_w2");
+    let dec_w2 = Decoder::new(aq_w2.clone(), checks_w2, eval_w2, Limits::default()).expect("dec");
+    let mut ws_w2 = dec_w2.workspace().expect("ws_w2");
+    let mut word_w2 = make_word::<F5>(pts_w2.len(), &[(7, f5(4))]);
+    let out_w2 = dec_w2
+        .decode_into(&mut word_w2, &mut ws_w2)
+        .expect("1-err weighted");
+    assert_eq!(out_w2.positions(), &[7]);
+    assert_eq!(out_w2.magnitudes(), &[f5(4)]);
+
+    // Weighted(2, 3) with low known check ceiling so post_grid_indices is populated and exercised.
+    let checks_w3 = CheckMask::from_indices(aq_w2.grid().len(), &[0, 1, 2, 3, 4, 5]).expect("cw3");
+    let comp_w3 = Completer::new(aq_w2.clone(), checks_w3.clone(), Limits::default()).expect("c3");
+    let mut ws_w3 = comp_w3.workspace().expect("ws3");
+    let eval_w3 =
+        EvaluationTable::from_affine_points(&aq_w2, &pts_w2, OdLimits::default()).expect("eval_w3");
+    let word_w3 = make_word::<F5>(pts_w2.len(), &[(3, f5(2))]);
+    let syn_w3 = known_syndromes_of(&eval_w3, &checks_w3, &word_w3);
+    let _ = comp_w3.complete_syndromes_into(&syn_w3, &mut ws_w3);
+}
