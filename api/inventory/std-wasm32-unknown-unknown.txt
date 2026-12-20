@@ -1,0 +1,406 @@
+pub mod fengrao_engine
+pub mod fengrao_engine::error
+#[non_exhaustive] pub enum fengrao_engine::error::Error
+pub fengrao_engine::error::Error::DecodingFailed
+pub fengrao_engine::error::Error::GeometryOverflow
+pub fengrao_engine::error::Error::GeometryOverflow::resource: &'static str
+pub fengrao_engine::error::Error::InsufficientHorizon
+pub fengrao_engine::error::Error::InsufficientHorizon::available: usize
+pub fengrao_engine::error::Error::InsufficientHorizon::required: usize
+pub fengrao_engine::error::Error::InvalidCheckMask
+pub fengrao_engine::error::Error::InvalidCheckMask::reason: &'static str
+pub fengrao_engine::error::Error::InvalidEvaluationTable
+pub fengrao_engine::error::Error::InvalidEvaluationTable::reason: &'static str
+pub fengrao_engine::error::Error::ReserveFailed
+pub fengrao_engine::error::Error::ReserveFailed::bytes: usize
+pub fengrao_engine::error::Error::ResourceLimit
+pub fengrao_engine::error::Error::ResourceLimit::limit: usize
+pub fengrao_engine::error::Error::ResourceLimit::required: usize
+pub fengrao_engine::error::Error::ResourceLimit::resource: &'static str
+pub fengrao_engine::error::Error::TooManyErasures
+pub fengrao_engine::error::Error::TooManyErasures::count: usize
+pub fengrao_engine::error::Error::TooManyErasures::max_erasures: usize
+impl core::clone::Clone for fengrao_engine::error::Error
+pub fn fengrao_engine::error::Error::clone(&self) -> Self
+impl core::cmp::Eq for fengrao_engine::error::Error
+pub fn fengrao_engine::error::Error::assert_fields_are_eq(&self)
+impl core::cmp::PartialEq for fengrao_engine::error::Error
+pub fn fengrao_engine::error::Error::eq(&self, &Self) -> bool
+impl core::error::Error for fengrao_engine::error::Error
+impl core::fmt::Debug for fengrao_engine::error::Error
+pub fn fengrao_engine::error::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for fengrao_engine::error::Error
+pub fn fengrao_engine::error::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for fengrao_engine::error::Error
+impl core::marker::Freeze for fengrao_engine::error::Error
+impl core::marker::Send for fengrao_engine::error::Error
+impl core::marker::Sync for fengrao_engine::error::Error
+impl core::marker::Unpin for fengrao_engine::error::Error
+impl core::marker::UnsafeUnpin for fengrao_engine::error::Error
+impl core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::error::Error
+impl core::panic::unwind_safe::UnwindSafe for fengrao_engine::error::Error
+pub mod fengrao_engine::matrix
+pub struct fengrao_engine::matrix::Completer<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> fengrao_engine::matrix::Completer<F>
+pub fn fengrao_engine::matrix::Completer<F>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::matrix::Completer<F>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::matrix::CompleterWorkspace<F>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::matrix::Completer<F>::designed_distance(&self) -> usize
+pub const fn fengrao_engine::matrix::Completer<F>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::matrix::Completer<F>::max_errors(&self) -> usize
+pub fn fengrao_engine::matrix::Completer<F>::new(order_domain::bounds::order_table::OrderTable<F>, order_domain::bounds::check_mask::CheckMask, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Completer<F>::order_table(&self) -> &order_domain::bounds::order_table::OrderTable<F>
+pub fn fengrao_engine::matrix::Completer<F>::workspace(&self) -> core::result::Result<fengrao_engine::matrix::CompleterWorkspace<F>, fengrao_engine::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::matrix::Completer<F>
+pub fn fengrao_engine::matrix::Completer<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::matrix::Completer<F>
+pub fn fengrao_engine::matrix::Completer<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::matrix::Completer<F> where order_domain::bounds::order_table::OrderTable<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::matrix::CompleterWorkspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::matrix::CompleterWorkspace<F>
+pub fn fengrao_engine::matrix::CompleterWorkspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::matrix::CompleterWorkspace<F> where CompletionScratch<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::matrix::Decoder<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> fengrao_engine::matrix::Decoder<F>
+pub fn fengrao_engine::matrix::Decoder<F>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::matrix::Decoder<F>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::matrix::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Decoder<F>::decode_batch_into(&self, &mut [&mut [u8]], &mut [fengrao_engine::matrix::Workspace<F>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::matrix::Decoder<F>::decode_batch_with_erasures_into(&self, &mut [&mut [u8]], &[&[usize]], &mut [fengrao_engine::matrix::Workspace<F>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::matrix::Decoder<F>::decode_into<'w>(&self, &mut [u8], &'w mut fengrao_engine::matrix::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Decoder<F>::decode_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::matrix::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Decoder<F>::decode_syndromes_with_erasures_into<'w>(&self, &[fgf::field::Elem<F>], &[usize], &'w mut fengrao_engine::matrix::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Decoder<F>::decode_with_erasures_into<'w>(&self, &mut [u8], &[usize], &'w mut fengrao_engine::matrix::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::matrix::Decoder<F>::designed_distance(&self) -> usize
+pub fn fengrao_engine::matrix::Decoder<F>::evaluation_table(&self) -> &order_domain::eval::table::EvaluationTable<F>
+pub const fn fengrao_engine::matrix::Decoder<F>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::matrix::Decoder<F>::max_erasures(&self) -> usize
+pub const fn fengrao_engine::matrix::Decoder<F>::max_errors(&self) -> usize
+pub const fn fengrao_engine::matrix::Decoder<F>::max_errors_for_erasures(&self, usize) -> core::option::Option<usize>
+pub fn fengrao_engine::matrix::Decoder<F>::new(order_domain::bounds::order_table::OrderTable<F>, order_domain::bounds::check_mask::CheckMask, order_domain::eval::table::EvaluationTable<F>, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub fn fengrao_engine::matrix::Decoder<F>::order_table(&self) -> &order_domain::bounds::order_table::OrderTable<F>
+pub const fn fengrao_engine::matrix::Decoder<F>::point_count(&self) -> usize
+pub fn fengrao_engine::matrix::Decoder<F>::workspace(&self) -> core::result::Result<fengrao_engine::matrix::Workspace<F>, fengrao_engine::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::matrix::Decoder<F>
+pub fn fengrao_engine::matrix::Decoder<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::matrix::Decoder<F>
+pub fn fengrao_engine::matrix::Decoder<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Freeze, order_domain::eval::table::EvaluationTable<F>: core::marker::Freeze, gfm::dense::ple::Ple<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Send, order_domain::eval::table::EvaluationTable<F>: core::marker::Send, gfm::dense::ple::Ple<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Sync, order_domain::eval::table::EvaluationTable<F>: core::marker::Sync, gfm::dense::ple::Ple<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::Unpin, order_domain::eval::table::EvaluationTable<F>: core::marker::Unpin, gfm::dense::ple::Ple<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::marker::UnsafeUnpin, order_domain::eval::table::EvaluationTable<F>: core::marker::UnsafeUnpin, gfm::dense::ple::Ple<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::panic::unwind_safe::RefUnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::RefUnwindSafe, gfm::dense::ple::Ple<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::matrix::Decoder<F> where order_domain::bounds::order_table::OrderTable<F>: core::panic::unwind_safe::UnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::UnwindSafe, gfm::dense::ple::Ple<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::matrix::Workspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::matrix::Workspace<F>
+pub fn fengrao_engine::matrix::Workspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze, DecoderWorkspaceInner<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send, DecoderWorkspaceInner<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync, DecoderWorkspaceInner<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin, DecoderWorkspaceInner<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin, DecoderWorkspaceInner<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe, DecoderWorkspaceInner<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::matrix::Workspace<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe, DecoderWorkspaceInner<F>: core::panic::unwind_safe::UnwindSafe
+pub mod fengrao_engine::monomial
+pub struct fengrao_engine::monomial::Completer<F: fgf::field::FieldBuffer, const R: usize>
+impl<F: fgf::field::FieldBuffer, const R: usize> fengrao_engine::monomial::Completer<F, R>
+pub const fn fengrao_engine::monomial::Completer<F, R>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::monomial::Completer<F, R>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::monomial::CompleterWorkspace<F, R>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::monomial::Completer<F, R>::designed_distance(&self) -> usize
+pub const fn fengrao_engine::monomial::Completer<F, R>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::monomial::Completer<F, R>::max_errors(&self) -> usize
+pub fn fengrao_engine::monomial::Completer<F, R>::new(order_domain::quotient::affine::AffineQuotient<F, R>, order_domain::bounds::check_mask::CheckMask, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub const fn fengrao_engine::monomial::Completer<F, R>::quotient(&self) -> &order_domain::quotient::affine::AffineQuotient<F, R>
+pub fn fengrao_engine::monomial::Completer<F, R>::synthesize_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::monomial::CompleterWorkspace<F, R>) -> core::result::Result<(fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::monomial::MonomialBasis<'w, F, R>), fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Completer<F, R>::workspace(&self) -> core::result::Result<fengrao_engine::monomial::CompleterWorkspace<F, R>, fengrao_engine::error::Error>
+impl<F: fgf::field::FieldBuffer, const R: usize> core::clone::Clone for fengrao_engine::monomial::Completer<F, R>
+pub fn fengrao_engine::monomial::Completer<F, R>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer, const R: usize> core::fmt::Debug for fengrao_engine::monomial::Completer<F, R>
+pub fn fengrao_engine::monomial::Completer<F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F, const R: usize> core::marker::Freeze for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::marker::Freeze, alloc::rcs::arc::Arc<StagePlan<R>>: core::marker::Freeze
+impl<F, const R: usize> core::marker::Send for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::marker::Send, alloc::rcs::arc::Arc<StagePlan<R>>: core::marker::Send
+impl<F, const R: usize> core::marker::Sync for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::marker::Sync, alloc::rcs::arc::Arc<StagePlan<R>>: core::marker::Sync
+impl<F, const R: usize> core::marker::Unpin for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::marker::Unpin, alloc::rcs::arc::Arc<StagePlan<R>>: core::marker::Unpin
+impl<F, const R: usize> core::marker::UnsafeUnpin for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::marker::UnsafeUnpin, alloc::rcs::arc::Arc<StagePlan<R>>: core::marker::UnsafeUnpin
+impl<F, const R: usize> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::panic::unwind_safe::RefUnwindSafe, alloc::rcs::arc::Arc<StagePlan<R>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F, const R: usize> core::panic::unwind_safe::UnwindSafe for fengrao_engine::monomial::Completer<F, R> where order_domain::quotient::affine::AffineQuotient<F, R>: core::panic::unwind_safe::UnwindSafe, alloc::rcs::arc::Arc<StagePlan<R>>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::monomial::CompleterWorkspace<F: fgf::field::FieldBuffer, const R: usize>
+impl<F: fgf::field::FieldBuffer, const R: usize> core::fmt::Debug for fengrao_engine::monomial::CompleterWorkspace<F, R>
+pub fn fengrao_engine::monomial::CompleterWorkspace<F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F, const R: usize> core::marker::Freeze for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze, PolyArena<F>: core::marker::Freeze + core::marker::Freeze, WitnessArena<F>: core::marker::Freeze + core::marker::Freeze, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::marker::Freeze, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::marker::Freeze
+impl<F, const R: usize> core::marker::Send for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send, PolyArena<F>: core::marker::Send + core::marker::Send, WitnessArena<F>: core::marker::Send + core::marker::Send, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::marker::Send, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::marker::Send
+impl<F, const R: usize> core::marker::Sync for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync, PolyArena<F>: core::marker::Sync + core::marker::Sync, WitnessArena<F>: core::marker::Sync + core::marker::Sync, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::marker::Sync, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::marker::Sync
+impl<F, const R: usize> core::marker::Unpin for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin, PolyArena<F>: core::marker::Unpin + core::marker::Unpin, WitnessArena<F>: core::marker::Unpin + core::marker::Unpin, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::marker::Unpin, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::marker::Unpin
+impl<F, const R: usize> core::marker::UnsafeUnpin for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin, PolyArena<F>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin, WitnessArena<F>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::marker::UnsafeUnpin, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::marker::UnsafeUnpin
+impl<F, const R: usize> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe, PolyArena<F>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe, WitnessArena<F>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F, const R: usize> core::panic::unwind_safe::UnwindSafe for fengrao_engine::monomial::CompleterWorkspace<F, R> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe, PolyArena<F>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe, WitnessArena<F>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<poly_ring::poly::monomial::MultiIndex<R>>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<poly_ring::poly::monomial::Term<F, R>>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::monomial::Decoder<F: fgf::field::FieldBuffer, const R: usize>
+impl<F: fgf::field::FieldBuffer, const R: usize> fengrao_engine::monomial::Decoder<F, R>
+pub const fn fengrao_engine::monomial::Decoder<F, R>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::monomial::Decoder<F, R>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_batch_into(&self, &mut [&mut [u8]], &mut [fengrao_engine::monomial::Workspace<F, R>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_batch_with_erasures_into(&self, &mut [&mut [u8]], &[&[usize]], &mut [fengrao_engine::monomial::Workspace<F, R>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_into<'w>(&self, &mut [u8], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_syndromes_with_erasures_into<'w>(&self, &[fgf::field::Elem<F>], &[usize], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Decoder<F, R>::decode_with_erasures_into<'w>(&self, &mut [u8], &[usize], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::monomial::Decoder<F, R>::designed_distance(&self) -> usize
+pub const fn fengrao_engine::monomial::Decoder<F, R>::evaluation_table(&self) -> &order_domain::eval::table::EvaluationTable<F>
+pub const fn fengrao_engine::monomial::Decoder<F, R>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::monomial::Decoder<F, R>::max_erasures(&self) -> usize
+pub const fn fengrao_engine::monomial::Decoder<F, R>::max_errors(&self) -> usize
+pub const fn fengrao_engine::monomial::Decoder<F, R>::max_errors_for_erasures(&self, usize) -> core::option::Option<usize>
+pub fn fengrao_engine::monomial::Decoder<F, R>::new(order_domain::quotient::affine::AffineQuotient<F, R>, order_domain::bounds::check_mask::CheckMask, order_domain::eval::table::EvaluationTable<F>, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub const fn fengrao_engine::monomial::Decoder<F, R>::point_count(&self) -> usize
+pub const fn fengrao_engine::monomial::Decoder<F, R>::quotient(&self) -> &order_domain::quotient::affine::AffineQuotient<F, R>
+pub fn fengrao_engine::monomial::Decoder<F, R>::synthesize_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::monomial::Workspace<F, R>) -> core::result::Result<(fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::monomial::MonomialBasis<'w, F, R>), fengrao_engine::error::Error>
+pub fn fengrao_engine::monomial::Decoder<F, R>::workspace(&self) -> core::result::Result<fengrao_engine::monomial::Workspace<F, R>, fengrao_engine::error::Error>
+impl<F: fgf::field::FieldBuffer, const R: usize> core::clone::Clone for fengrao_engine::monomial::Decoder<F, R>
+pub fn fengrao_engine::monomial::Decoder<F, R>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer, const R: usize> core::fmt::Debug for fengrao_engine::monomial::Decoder<F, R>
+pub fn fengrao_engine::monomial::Decoder<F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F, const R: usize> core::marker::Freeze for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::marker::Freeze, order_domain::eval::table::EvaluationTable<F>: core::marker::Freeze
+impl<F, const R: usize> core::marker::Send for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::marker::Send, order_domain::eval::table::EvaluationTable<F>: core::marker::Send
+impl<F, const R: usize> core::marker::Sync for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::marker::Sync, order_domain::eval::table::EvaluationTable<F>: core::marker::Sync
+impl<F, const R: usize> core::marker::Unpin for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::marker::Unpin, order_domain::eval::table::EvaluationTable<F>: core::marker::Unpin
+impl<F, const R: usize> core::marker::UnsafeUnpin for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::marker::UnsafeUnpin, order_domain::eval::table::EvaluationTable<F>: core::marker::UnsafeUnpin
+impl<F, const R: usize> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::panic::unwind_safe::RefUnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F, const R: usize> core::panic::unwind_safe::UnwindSafe for fengrao_engine::monomial::Decoder<F, R> where fengrao_engine::monomial::Completer<F, R>: core::panic::unwind_safe::UnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::monomial::MonomialBasis<'a, F: fgf::field::FieldBuffer, const R: usize>
+impl<'a, F: fgf::field::FieldBuffer, const R: usize> fengrao_engine::monomial::MonomialBasis<'a, F, R>
+pub const fn fengrao_engine::monomial::MonomialBasis<'a, F, R>::is_empty(&self) -> bool
+pub fn fengrao_engine::monomial::MonomialBasis<'a, F, R>::leading_monomial(&self, usize) -> &'a poly_ring::poly::monomial::MultiIndex<R>
+pub const fn fengrao_engine::monomial::MonomialBasis<'a, F, R>::len(&self) -> usize
+pub fn fengrao_engine::monomial::MonomialBasis<'a, F, R>::terms(&self, usize) -> &'a [poly_ring::poly::monomial::Term<F, R>]
+impl<F: fgf::field::FieldBuffer, const R: usize> core::clone::Clone for fengrao_engine::monomial::MonomialBasis<'_, F, R>
+pub fn fengrao_engine::monomial::MonomialBasis<'_, F, R>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer, const R: usize> core::cmp::Eq for fengrao_engine::monomial::MonomialBasis<'_, F, R>
+impl<F: fgf::field::FieldBuffer, const R: usize> core::cmp::PartialEq for fengrao_engine::monomial::MonomialBasis<'_, F, R>
+pub fn fengrao_engine::monomial::MonomialBasis<'_, F, R>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer, const R: usize> core::fmt::Debug for fengrao_engine::monomial::MonomialBasis<'_, F, R>
+pub fn fengrao_engine::monomial::MonomialBasis<'_, F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer, const R: usize> core::marker::Copy for fengrao_engine::monomial::MonomialBasis<'_, F, R>
+impl<'a, F, const R: usize> core::marker::Freeze for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::marker::Freeze, &'a [poly_ring::poly::monomial::Term<F, R>]: core::marker::Freeze
+impl<'a, F, const R: usize> core::marker::Send for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::marker::Send, &'a [poly_ring::poly::monomial::Term<F, R>]: core::marker::Send
+impl<'a, F, const R: usize> core::marker::Sync for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::marker::Sync, &'a [poly_ring::poly::monomial::Term<F, R>]: core::marker::Sync
+impl<'a, F, const R: usize> core::marker::Unpin for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::marker::Unpin, &'a [poly_ring::poly::monomial::Term<F, R>]: core::marker::Unpin
+impl<'a, F, const R: usize> core::marker::UnsafeUnpin for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::marker::UnsafeUnpin, &'a [poly_ring::poly::monomial::Term<F, R>]: core::marker::UnsafeUnpin
+impl<'a, F, const R: usize> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::panic::unwind_safe::RefUnwindSafe, &'a [poly_ring::poly::monomial::Term<F, R>]: core::panic::unwind_safe::RefUnwindSafe
+impl<'a, F, const R: usize> core::panic::unwind_safe::UnwindSafe for fengrao_engine::monomial::MonomialBasis<'a, F, R> where &'a [poly_ring::poly::monomial::MultiIndex<R>]: core::panic::unwind_safe::UnwindSafe, &'a [poly_ring::poly::monomial::Term<F, R>]: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::monomial::Workspace<F: fgf::field::FieldBuffer, const R: usize>
+impl<F: fgf::field::FieldBuffer, const R: usize> core::fmt::Debug for fengrao_engine::monomial::Workspace<F, R>
+pub fn fengrao_engine::monomial::Workspace<F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F, const R: usize> core::marker::Freeze for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::marker::Freeze, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze, ErasureScratch<F>: core::marker::Freeze, LocateScratch<F>: core::marker::Freeze, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::marker::Freeze, SolveLadder<F>: core::marker::Freeze
+impl<F, const R: usize> core::marker::Send for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::marker::Send, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send, ErasureScratch<F>: core::marker::Send, LocateScratch<F>: core::marker::Send, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::marker::Send, SolveLadder<F>: core::marker::Send
+impl<F, const R: usize> core::marker::Sync for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::marker::Sync, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync, ErasureScratch<F>: core::marker::Sync, LocateScratch<F>: core::marker::Sync, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::marker::Sync, SolveLadder<F>: core::marker::Sync
+impl<F, const R: usize> core::marker::Unpin for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::marker::Unpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin, ErasureScratch<F>: core::marker::Unpin, LocateScratch<F>: core::marker::Unpin, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::marker::Unpin, SolveLadder<F>: core::marker::Unpin
+impl<F, const R: usize> core::marker::UnsafeUnpin for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::marker::UnsafeUnpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin, ErasureScratch<F>: core::marker::UnsafeUnpin, LocateScratch<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::marker::UnsafeUnpin, SolveLadder<F>: core::marker::UnsafeUnpin
+impl<F, const R: usize> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe, ErasureScratch<F>: core::panic::unwind_safe::RefUnwindSafe, LocateScratch<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::panic::unwind_safe::RefUnwindSafe, SolveLadder<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F, const R: usize> core::panic::unwind_safe::UnwindSafe for fengrao_engine::monomial::Workspace<F, R> where fengrao_engine::monomial::CompleterWorkspace<F, R>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe, ErasureScratch<F>: core::panic::unwind_safe::UnwindSafe, LocateScratch<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<(usize, fgf::field::Elem<F>)>: core::panic::unwind_safe::UnwindSafe, SolveLadder<F>: core::panic::unwind_safe::UnwindSafe
+pub mod fengrao_engine::outcome
+pub struct fengrao_engine::outcome::Completion<'a, F: fgf::field::FieldBuffer>
+impl<'a, F: fgf::field::FieldBuffer> fengrao_engine::outcome::Completion<'a, F>
+pub const fn fengrao_engine::outcome::Completion<'a, F>::footprint_indices(&self) -> &'a [usize]
+pub const fn fengrao_engine::outcome::Completion<'a, F>::is_empty(&self) -> bool
+pub const fn fengrao_engine::outcome::Completion<'a, F>::len(&self) -> usize
+pub const fn fengrao_engine::outcome::Completion<'a, F>::syndromes(&self) -> &'a [fgf::field::Elem<F>]
+impl<F: fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::outcome::Completion<'_, F>
+pub fn fengrao_engine::outcome::Completion<'_, F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for fengrao_engine::outcome::Completion<'_, F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for fengrao_engine::outcome::Completion<'_, F>
+pub fn fengrao_engine::outcome::Completion<'_, F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::outcome::Completion<'_, F>
+pub fn fengrao_engine::outcome::Completion<'_, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::marker::Copy for fengrao_engine::outcome::Completion<'_, F>
+impl<'a, F> core::marker::Freeze for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Freeze
+impl<'a, F> core::marker::Send for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Send
+impl<'a, F> core::marker::Sync for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Sync
+impl<'a, F> core::marker::Unpin for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Unpin
+impl<'a, F> core::marker::UnsafeUnpin for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::UnsafeUnpin
+impl<'a, F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::panic::unwind_safe::RefUnwindSafe
+impl<'a, F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::outcome::Completion<'a, F> where &'a [fgf::field::Elem<F>]: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::outcome::DecodeOutcome<'a, F: fgf::field::FieldBuffer>
+impl<'a, F: fgf::field::FieldBuffer> fengrao_engine::outcome::DecodeOutcome<'a, F>
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::erasures(&self) -> usize
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::error_count(&self) -> usize
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::magnitudes(&self) -> &'a [fgf::field::Elem<F>]
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::positions(&self) -> &'a [usize]
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::report(&self) -> fengrao_engine::outcome::DecodeReport
+pub const fn fengrao_engine::outcome::DecodeOutcome<'a, F>::unflagged_errors(&self) -> usize
+impl<F: fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::outcome::DecodeOutcome<'_, F>
+pub fn fengrao_engine::outcome::DecodeOutcome<'_, F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for fengrao_engine::outcome::DecodeOutcome<'_, F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for fengrao_engine::outcome::DecodeOutcome<'_, F>
+pub fn fengrao_engine::outcome::DecodeOutcome<'_, F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::outcome::DecodeOutcome<'_, F>
+pub fn fengrao_engine::outcome::DecodeOutcome<'_, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::marker::Copy for fengrao_engine::outcome::DecodeOutcome<'_, F>
+impl<'a, F> core::marker::Freeze for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Freeze
+impl<'a, F> core::marker::Send for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Send
+impl<'a, F> core::marker::Sync for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Sync
+impl<'a, F> core::marker::Unpin for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::Unpin
+impl<'a, F> core::marker::UnsafeUnpin for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::marker::UnsafeUnpin
+impl<'a, F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::panic::unwind_safe::RefUnwindSafe
+impl<'a, F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::outcome::DecodeOutcome<'a, F> where &'a [fgf::field::Elem<F>]: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::outcome::DecodeReport
+impl fengrao_engine::outcome::DecodeReport
+pub const fn fengrao_engine::outcome::DecodeReport::erasures(&self) -> usize
+pub const fn fengrao_engine::outcome::DecodeReport::error_count(&self) -> usize
+pub const fn fengrao_engine::outcome::DecodeReport::unflagged_errors(&self) -> usize
+impl core::clone::Clone for fengrao_engine::outcome::DecodeReport
+pub fn fengrao_engine::outcome::DecodeReport::clone(&self) -> Self
+impl core::clone::TrivialClone for fengrao_engine::outcome::DecodeReport
+impl core::cmp::Eq for fengrao_engine::outcome::DecodeReport
+pub fn fengrao_engine::outcome::DecodeReport::assert_fields_are_eq(&self)
+impl core::cmp::PartialEq for fengrao_engine::outcome::DecodeReport
+pub fn fengrao_engine::outcome::DecodeReport::eq(&self, &Self) -> bool
+impl core::fmt::Debug for fengrao_engine::outcome::DecodeReport
+pub fn fengrao_engine::outcome::DecodeReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for fengrao_engine::outcome::DecodeReport
+impl core::marker::StructuralPartialEq for fengrao_engine::outcome::DecodeReport
+impl core::marker::Freeze for fengrao_engine::outcome::DecodeReport
+impl core::marker::Send for fengrao_engine::outcome::DecodeReport
+impl core::marker::Sync for fengrao_engine::outcome::DecodeReport
+impl core::marker::Unpin for fengrao_engine::outcome::DecodeReport
+impl core::marker::UnsafeUnpin for fengrao_engine::outcome::DecodeReport
+impl core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::outcome::DecodeReport
+impl core::panic::unwind_safe::UnwindSafe for fengrao_engine::outcome::DecodeReport
+pub mod fengrao_engine::params
+pub struct fengrao_engine::params::Limits
+impl fengrao_engine::params::Limits
+pub const fn fengrao_engine::params::Limits::max_horizon(&self) -> usize
+pub const fn fengrao_engine::params::Limits::max_workspace_bytes(&self) -> usize
+pub const fn fengrao_engine::params::Limits::new(usize, usize) -> Self
+pub const fn fengrao_engine::params::Limits::with_max_horizon(self, usize) -> Self
+pub const fn fengrao_engine::params::Limits::with_max_workspace_bytes(self, usize) -> Self
+impl core::clone::Clone for fengrao_engine::params::Limits
+pub fn fengrao_engine::params::Limits::clone(&self) -> Self
+impl core::clone::TrivialClone for fengrao_engine::params::Limits
+impl core::cmp::Eq for fengrao_engine::params::Limits
+pub fn fengrao_engine::params::Limits::assert_fields_are_eq(&self)
+impl core::cmp::PartialEq for fengrao_engine::params::Limits
+pub fn fengrao_engine::params::Limits::eq(&self, &Self) -> bool
+impl core::default::Default for fengrao_engine::params::Limits
+pub fn fengrao_engine::params::Limits::default() -> Self
+impl core::fmt::Debug for fengrao_engine::params::Limits
+pub fn fengrao_engine::params::Limits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for fengrao_engine::params::Limits
+impl core::marker::StructuralPartialEq for fengrao_engine::params::Limits
+impl core::marker::Freeze for fengrao_engine::params::Limits
+impl core::marker::Send for fengrao_engine::params::Limits
+impl core::marker::Sync for fengrao_engine::params::Limits
+impl core::marker::Unpin for fengrao_engine::params::Limits
+impl core::marker::UnsafeUnpin for fengrao_engine::params::Limits
+impl core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::params::Limits
+impl core::panic::unwind_safe::UnwindSafe for fengrao_engine::params::Limits
+pub const fengrao_engine::params::DEFAULT_MAX_HORIZON: usize
+pub const fengrao_engine::params::DEFAULT_MAX_WORKSPACE_BYTES: usize
+pub mod fengrao_engine::semigroup
+pub struct fengrao_engine::semigroup::Completer<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> fengrao_engine::semigroup::Completer<F>
+pub const fn fengrao_engine::semigroup::Completer<F>::algebra(&self) -> &order_domain::semigroup::algebra::SemigroupAlgebra<F>
+pub const fn fengrao_engine::semigroup::Completer<F>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::semigroup::Completer<F>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::semigroup::CompleterWorkspace<F>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::semigroup::Completer<F>::designed_distance(&self) -> usize
+pub const fn fengrao_engine::semigroup::Completer<F>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::semigroup::Completer<F>::max_errors(&self) -> usize
+pub fn fengrao_engine::semigroup::Completer<F>::new(order_domain::semigroup::algebra::SemigroupAlgebra<F>, order_domain::bounds::check_mask::CheckMask, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Completer<F>::synthesize_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::semigroup::CompleterWorkspace<F>) -> core::result::Result<(fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::semigroup::LocatorBasis<'w, F>), fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Completer<F>::workspace(&self) -> core::result::Result<fengrao_engine::semigroup::CompleterWorkspace<F>, fengrao_engine::error::Error>
+impl<F: fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::semigroup::Completer<F>
+pub fn fengrao_engine::semigroup::Completer<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::semigroup::Completer<F>
+pub fn fengrao_engine::semigroup::Completer<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::semigroup::Completer<F> where SemigroupCore<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::semigroup::CompleterWorkspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::semigroup::CompleterWorkspace<F>
+pub fn fengrao_engine::semigroup::CompleterWorkspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::marker::Freeze, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze, LocatorStorage<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::marker::Send, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send, LocatorStorage<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::marker::Sync, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync, LocatorStorage<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::marker::Unpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin, LocatorStorage<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin, LocatorStorage<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe, LocatorStorage<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::semigroup::CompleterWorkspace<F> where BackendWorkspace<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe, LocatorStorage<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::semigroup::Decoder<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> fengrao_engine::semigroup::Decoder<F>
+pub const fn fengrao_engine::semigroup::Decoder<F>::algebra(&self) -> &order_domain::semigroup::algebra::SemigroupAlgebra<F>
+pub const fn fengrao_engine::semigroup::Decoder<F>::check_mask(&self) -> &order_domain::bounds::check_mask::CheckMask
+pub fn fengrao_engine::semigroup::Decoder<F>::complete_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_batch_into(&self, &mut [&mut [u8]], &mut [fengrao_engine::semigroup::Workspace<F>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_batch_with_erasures_into(&self, &mut [&mut [u8]], &[&[usize]], &mut [fengrao_engine::semigroup::Workspace<F>], &mut [core::result::Result<fengrao_engine::outcome::DecodeReport, fengrao_engine::error::Error>])
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_into<'w>(&self, &mut [u8], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_syndromes_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_syndromes_with_erasures_into<'w>(&self, &[fgf::field::Elem<F>], &[usize], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Decoder<F>::decode_with_erasures_into<'w>(&self, &mut [u8], &[usize], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<fengrao_engine::outcome::DecodeOutcome<'w, F>, fengrao_engine::error::Error>
+pub const fn fengrao_engine::semigroup::Decoder<F>::designed_distance(&self) -> usize
+pub const fn fengrao_engine::semigroup::Decoder<F>::evaluation_table(&self) -> &order_domain::eval::table::EvaluationTable<F>
+pub const fn fengrao_engine::semigroup::Decoder<F>::limits(&self) -> fengrao_engine::params::Limits
+pub const fn fengrao_engine::semigroup::Decoder<F>::max_erasures(&self) -> usize
+pub const fn fengrao_engine::semigroup::Decoder<F>::max_errors(&self) -> usize
+pub const fn fengrao_engine::semigroup::Decoder<F>::max_errors_for_erasures(&self, usize) -> core::option::Option<usize>
+pub fn fengrao_engine::semigroup::Decoder<F>::new(order_domain::semigroup::algebra::SemigroupAlgebra<F>, order_domain::bounds::check_mask::CheckMask, order_domain::eval::table::EvaluationTable<F>, fengrao_engine::params::Limits) -> core::result::Result<Self, fengrao_engine::error::Error>
+pub const fn fengrao_engine::semigroup::Decoder<F>::point_count(&self) -> usize
+pub fn fengrao_engine::semigroup::Decoder<F>::synthesize_into<'w>(&self, &[fgf::field::Elem<F>], &'w mut fengrao_engine::semigroup::Workspace<F>) -> core::result::Result<(fengrao_engine::outcome::Completion<'w, F>, fengrao_engine::semigroup::LocatorBasis<'w, F>), fengrao_engine::error::Error>
+pub fn fengrao_engine::semigroup::Decoder<F>::workspace(&self) -> core::result::Result<fengrao_engine::semigroup::Workspace<F>, fengrao_engine::error::Error>
+impl<F: fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::semigroup::Decoder<F>
+pub fn fengrao_engine::semigroup::Decoder<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::semigroup::Decoder<F>
+pub fn fengrao_engine::semigroup::Decoder<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::marker::Freeze, order_domain::eval::table::EvaluationTable<F>: core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::marker::Send, order_domain::eval::table::EvaluationTable<F>: core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::marker::Sync, order_domain::eval::table::EvaluationTable<F>: core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::marker::Unpin, order_domain::eval::table::EvaluationTable<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::marker::UnsafeUnpin, order_domain::eval::table::EvaluationTable<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::panic::unwind_safe::RefUnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::semigroup::Decoder<F> where SemigroupCore<F>: core::panic::unwind_safe::UnwindSafe, order_domain::eval::table::EvaluationTable<F>: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::semigroup::LocatorBasis<'a, F: fgf::field::FieldBuffer>
+impl<'a, F: fgf::field::FieldBuffer> fengrao_engine::semigroup::LocatorBasis<'a, F>
+pub const fn fengrao_engine::semigroup::LocatorBasis<'a, F>::apery_thresholds(&self) -> &'a [usize]
+pub const fn fengrao_engine::semigroup::LocatorBasis<'a, F>::is_empty(&self) -> bool
+pub const fn fengrao_engine::semigroup::LocatorBasis<'a, F>::leading_orders(&self) -> &'a [usize]
+pub const fn fengrao_engine::semigroup::LocatorBasis<'a, F>::len(&self) -> usize
+pub fn fengrao_engine::semigroup::LocatorBasis<'a, F>::terms(&self, usize) -> &'a [(usize, fgf::field::Elem<F>)]
+impl<F: fgf::field::FieldBuffer> core::clone::Clone for fengrao_engine::semigroup::LocatorBasis<'_, F>
+pub fn fengrao_engine::semigroup::LocatorBasis<'_, F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for fengrao_engine::semigroup::LocatorBasis<'_, F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for fengrao_engine::semigroup::LocatorBasis<'_, F>
+pub fn fengrao_engine::semigroup::LocatorBasis<'_, F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::semigroup::LocatorBasis<'_, F>
+pub fn fengrao_engine::semigroup::LocatorBasis<'_, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::marker::Copy for fengrao_engine::semigroup::LocatorBasis<'_, F>
+impl<'a, F> core::marker::Freeze for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::marker::Freeze
+impl<'a, F> core::marker::Send for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::marker::Send
+impl<'a, F> core::marker::Sync for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::marker::Sync
+impl<'a, F> core::marker::Unpin for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::marker::Unpin
+impl<'a, F> core::marker::UnsafeUnpin for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::marker::UnsafeUnpin
+impl<'a, F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::panic::unwind_safe::RefUnwindSafe
+impl<'a, F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::semigroup::LocatorBasis<'a, F> where &'a [(usize, fgf::field::Elem<F>)]: core::panic::unwind_safe::UnwindSafe
+pub struct fengrao_engine::semigroup::Workspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for fengrao_engine::semigroup::Workspace<F>
+pub fn fengrao_engine::semigroup::Workspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::marker::Freeze, ErasureScratch<F>: core::marker::Freeze, LocateScratch<F>: core::marker::Freeze, SolveLadder<F>: core::marker::Freeze, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze
+impl<F> core::marker::Send for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::marker::Send, ErasureScratch<F>: core::marker::Send, LocateScratch<F>: core::marker::Send, SolveLadder<F>: core::marker::Send, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send
+impl<F> core::marker::Sync for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::marker::Sync, ErasureScratch<F>: core::marker::Sync, LocateScratch<F>: core::marker::Sync, SolveLadder<F>: core::marker::Sync, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync
+impl<F> core::marker::Unpin for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::marker::Unpin, ErasureScratch<F>: core::marker::Unpin, LocateScratch<F>: core::marker::Unpin, SolveLadder<F>: core::marker::Unpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::marker::UnsafeUnpin, ErasureScratch<F>: core::marker::UnsafeUnpin, LocateScratch<F>: core::marker::UnsafeUnpin, SolveLadder<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::panic::unwind_safe::RefUnwindSafe, ErasureScratch<F>: core::panic::unwind_safe::RefUnwindSafe, LocateScratch<F>: core::panic::unwind_safe::RefUnwindSafe, SolveLadder<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for fengrao_engine::semigroup::Workspace<F> where fengrao_engine::semigroup::CompleterWorkspace<F>: core::panic::unwind_safe::UnwindSafe, ErasureScratch<F>: core::panic::unwind_safe::UnwindSafe, LocateScratch<F>: core::panic::unwind_safe::UnwindSafe, SolveLadder<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe
+# external re-exports
