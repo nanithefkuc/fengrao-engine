@@ -183,7 +183,7 @@ impl<F: FieldBuffer> PolyArena<F> {
 /// Flat CSR arena storing maximal failure witnesses `g_mu` in `G`.
 pub(crate) struct WitnessArena<F: FieldBuffer> {
     mus: Vec<usize>,
-    discreps: Vec<Elem<F>>,
+    discrep_invs: Vec<Elem<F>>,
     offsets: Vec<usize>,
     terms: Vec<(u32, Elem<F>)>,
 }
@@ -224,14 +224,14 @@ impl<F: FieldBuffer> WitnessArena<F> {
         )?;
 
         let mus = try_reserve_vec(max_witnesses, "monomial witness mus")?;
-        let discreps = try_reserve_vec(max_witnesses, "monomial witness discrepancies")?;
+        let discrep_invs = try_reserve_vec(max_witnesses, "monomial witness discrepancies")?;
         let mut offsets = try_reserve_vec(offsets_cap, "monomial witness offsets")?;
         offsets.push(0);
         let terms = try_reserve_vec(terms_cap, "monomial witness terms")?;
 
         Ok(Self {
             mus,
-            discreps,
+            discrep_invs,
             offsets,
             terms,
         })
@@ -240,7 +240,7 @@ impl<F: FieldBuffer> WitnessArena<F> {
     #[inline]
     pub(crate) fn clear(&mut self) {
         self.mus.clear();
-        self.discreps.clear();
+        self.discrep_invs.clear();
         self.offsets.clear();
         self.offsets.push(0);
         self.terms.clear();
@@ -257,8 +257,8 @@ impl<F: FieldBuffer> WitnessArena<F> {
     }
 
     #[inline]
-    pub(crate) fn discrep(&self, idx: usize) -> Elem<F> {
-        self.discreps[idx]
+    pub(crate) fn discrep_inv(&self, idx: usize) -> Elem<F> {
+        self.discrep_invs[idx]
     }
 
     #[inline]
@@ -270,13 +270,13 @@ impl<F: FieldBuffer> WitnessArena<F> {
     pub(crate) fn push_from_poly_arena(
         &mut self,
         mu: usize,
-        discrep: Elem<F>,
+        discrep_inv: Elem<F>,
         src: &PolyArena<F>,
         src_idx: usize,
     ) {
         self.terms.extend_from_slice(src.terms_of(src_idx));
         self.mus.push(mu);
-        self.discreps.push(discrep);
+        self.discrep_invs.push(discrep_inv);
         self.offsets.push(self.terms.len());
     }
 
@@ -284,7 +284,7 @@ impl<F: FieldBuffer> WitnessArena<F> {
     pub(crate) fn push_from_witness_arena(&mut self, src: &Self, src_idx: usize) {
         self.terms.extend_from_slice(src.terms_of(src_idx));
         self.mus.push(src.mu(src_idx));
-        self.discreps.push(src.discrep(src_idx));
+        self.discrep_invs.push(src.discrep_inv(src_idx));
         self.offsets.push(self.terms.len());
     }
 }

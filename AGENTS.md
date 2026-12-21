@@ -74,9 +74,9 @@ canonical path per item; single `internals` facade (`K5`).
 ## Feature Matrix & Domain Guarantees
 
 Published dependencies use three-component SemVer caret floors (`fgf`, `gfm`,
-`poly-ring`, optional `rayon`; dev-only `criterion`) with zero `=` pins (`U4`);
-`order-domain` (`v0.1.0`) and dev-dependencies `funcfield` (`v0.1.0`) and
-`wchannel` (`v0.2.0`) use released git tags. Features: `default = ["std", "simd"]`,
+`poly-ring`, `order-domain`, optional `rayon`; dev-only `funcfield`,
+`criterion`) with zero `=` pins (`U4`); dev-dependency `wchannel` (`v0.2.0`)
+uses a released git tag. Features: `default = ["std", "simd"]`,
 `std`, `simd`, `simd512`, `parallel = ["std", "dep:rayon"]`, `internals = []`.
 
 - **Characteristic-exact:** Never assume char 2; never invert zero; handle

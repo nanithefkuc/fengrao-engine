@@ -2379,3 +2379,86 @@ fn matrix_validation_errors_and_large_solver_ladder() {
         }
     }
 }
+
+/// Regression test for cached global pivot extraction in `wwb.rs` when `C_def(i)`
+/// shrinks so an earlier pivot row drops out (`rank < wwb.pivots.len()`), a new
+/// pivot row is discovered on the shrunken prefix, and the next row shares that
+/// exact `C_def(i)` (`same_cols == true`) and is dependent on the new pivot.
+#[test]
+fn wwb_pivot_cache_after_column_shrinkage_preserves_rank() {
+    let f5 = |x: u8| Elem::<F5>::from_raw(u64::from(x % 5));
+    let one = Elem::<F5>::ONE;
+
+    // 6 rows x 7 cols, horizon 12 (stage 0 holds constant `s[0] = 1`, stage 10 unknown with nu = 5):
+    //   row 0: C_def = {0..=6}, col 6 has order 11 (> 10) and S[0, 6] = 1 (pivot 0).
+    //   row 1: C_def = {0..=4}, S[1, 0] = 1 (pivot 1; row 0 vanishes on {0..=4}, so rank 0 < 1).
+    //   row 2: C_def = {0..=4} (same_cols == true!), S[2, 0] = 2 (= 2 * row 1, must NOT become pivot 2!).
+    //   rows 3..=5: shrinking tails, S[r, 0] = r (= r * row 1).
+    let mut order_grid: [[Option<usize>; 7]; 6] = [[None; 7]; 6];
+    order_grid[0] = [
+        Some(1),
+        Some(2),
+        Some(3),
+        Some(4),
+        Some(5),
+        Some(10),
+        Some(11),
+    ];
+    order_grid[1] = [Some(2), Some(3), Some(4), Some(5), Some(10), None, None];
+    order_grid[2] = [Some(3), Some(7), Some(5), Some(6), Some(11), None, None];
+    order_grid[3] = [Some(4), Some(8), Some(6), Some(10), None, None, None];
+    order_grid[4] = [Some(5), Some(9), Some(10), None, None, None, None];
+    order_grid[5] = [Some(6), Some(10), None, None, None, None, None];
+
+    let s_val = |r: usize, c: usize| -> Elem<F5> {
+        if r == 0 && c == 6 {
+            one
+        } else if r >= 1 && c == 0 {
+            f5(r as u8)
+        } else {
+            Elem::<F5>::ZERO
+        }
+    };
+
+    let true_s: Vec<Elem<F5>> = (0..12).map(|u| if u == 0 { one } else { f5(2) }).collect();
+
+    let mut lower_storage: Vec<Vec<(u32, Elem<F5>)>> = Vec::with_capacity(42);
+    for (r, row) in order_grid.iter().enumerate() {
+        for (c, &ord_opt) in row.iter().enumerate() {
+            if let Some(ord) = ord_opt {
+                let diff = s_val(r, c).sub(true_s[ord]);
+                if diff.is_zero() {
+                    lower_storage.push(Vec::new());
+                } else {
+                    lower_storage.push(vec![(0u32, diff)]);
+                }
+            } else {
+                lower_storage.push(Vec::new());
+            }
+        }
+    }
+    let mut cells: Vec<CellSpec<'_, F5>> = Vec::with_capacity(42);
+    for (r, row) in order_grid.iter().enumerate() {
+        for (c, &ord_opt) in row.iter().enumerate() {
+            cells.push(ord_opt.map(|ord| (ord, one, lower_storage[r * 7 + c].as_slice())));
+        }
+    }
+
+    let table = OrderTable::from_cells(6, 7, 12, &cells, od_limits()).expect("wwb shrink table");
+    assert_eq!(table.kind(), OrderKind::WeaklyWellBehaving);
+    assert_eq!(table.nu(10), 5);
+
+    let known_idx: Vec<usize> = (0..12).filter(|&u| u != 10).collect();
+    let checks = CheckMask::from_indices(12, &known_idx).expect("checks");
+    let completer = Completer::new(table, checks.clone(), fr_limits()).expect("completer");
+    assert_eq!(completer.designed_distance(), 5);
+    assert_eq!(completer.max_errors(), 2);
+
+    let known_vals: Vec<Elem<F5>> = checks.known_indices().iter().map(|&u| true_s[u]).collect();
+    let mut ws = completer.workspace().expect("ws");
+    let comp = completer
+        .complete_syndromes_into(&known_vals, &mut ws)
+        .expect("wwb pivot cache must keep exact rank 2 after column shrinkage");
+    assert_eq!(comp.syndromes(), true_s.as_slice());
+    assert_eq!(comp.footprint_indices(), &[0, 1]);
+}

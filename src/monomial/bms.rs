@@ -457,7 +457,7 @@ fn apply_case_a_only<F: FieldBuffer, const R: usize>(
         let Some((w_idx, eps_idx)) = find_witness(grid, &ws.g_cur, beta_idx) else {
             return Err(Error::DecodingFailed);
         };
-        let scale = d.mul(ws.g_cur.discrep(w_idx).inv()).neg();
+        let scale = d.mul(ws.g_cur.discrep_inv(w_idx)).neg();
 
         if let Err(err) = load_poly_into_acc(ws, f_idx) {
             ws.acc_clear();
@@ -596,7 +596,7 @@ fn apply_case_b<F: FieldBuffer, const R: usize>(
                 let Some((w_idx, eps_idx)) = find_witness(grid, &ws.g_cur, beta_idx) else {
                     return Err(Error::DecodingFailed);
                 };
-                let scale = d.mul(ws.g_cur.discrep(w_idx).inv()).neg();
+                let scale = d.mul(ws.g_cur.discrep_inv(w_idx)).neg();
                 if let Err(err) = load_poly_into_acc(ws, old_i) {
                     ws.acc_clear();
                     return Err(err);
@@ -659,7 +659,7 @@ fn apply_case_b<F: FieldBuffer, const R: usize>(
                     ws.acc_clear();
                     return Err(Error::DecodingFailed);
                 };
-                let scale = d_h.mul(ws.g_cur.discrep(w_idx).inv()).neg();
+                let scale = d_h.mul(ws.g_cur.discrep_inv(w_idx)).neg();
                 if let Err(err) = add_shifted_witness_to_acc(quotient, ws, w_idx, eps_idx, scale) {
                     ws.acc_clear();
                     return Err(err);
@@ -693,7 +693,7 @@ fn apply_case_b<F: FieldBuffer, const R: usize>(
         }
         if is_maximal_in(plan, &ws.delta_err_next, beta_idx) {
             ws.g_next
-                .push_from_poly_arena(beta_idx, d, &ws.f_cur, f_idx);
+                .push_from_poly_arena(beta_idx, d.inv(), &ws.f_cur, f_idx);
         }
     }
 
