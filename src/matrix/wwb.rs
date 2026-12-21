@@ -144,74 +144,69 @@ pub(crate) fn complete_wwb<F: FieldBuffer>(
     }
 
     // Extract global ascending pivot rows of `S_tilde` respecting absent column tails.
+    // Reuse the active echelon basis across consecutive unmasked rows sharing `C_def(i)`.
     wwb.pivots.clear();
+    wwb.echelon_piv_cols.clear();
+    let mut cached_cols_valid = false;
     for i in 0..row_count {
         if elim.slot_of(i).is_some() {
             continue;
         }
-        wwb.local_cols.clear();
-        for q in 0..col_count {
-            if table.cell_order(i, q).is_some() {
-                wwb.local_cols.push(q);
+        let same_cols = cached_cols_valid && cols_match(table, i, col_count, &wwb.local_cols);
+        if !same_cols {
+            wwb.local_cols.clear();
+            for q in 0..col_count {
+                if table.cell_order(i, q).is_some() {
+                    wwb.local_cols.push(q);
+                }
             }
+            cached_cols_valid = true;
+            wwb.echelon_piv_cols.clear();
         }
         let k_cols = wwb.local_cols.len();
         if k_cols == 0 {
             continue;
         }
 
-        // Build row-echelon basis of `S_tilde[pivots, C_def(i)]`.
-        wwb.echelon_piv_cols.clear();
-        for &piv_row in &wwb.pivots {
-            let src_off = piv_row * col_count;
-            for (c, &q) in wwb.local_cols.iter().enumerate() {
-                wwb.row_work[c] = wwb.s_mat[src_off + q];
-            }
-            let rank = wwb.echelon_piv_cols.len();
-            for p in 0..rank {
-                let pc = wwb.echelon_piv_cols[p];
-                let factor = wwb.row_work[pc];
-                if factor.is_zero() {
-                    continue;
+        let local_cols = &wwb.local_cols[..k_cols];
+        let row_work = &mut wwb.row_work[..k_cols];
+
+        if !same_cols {
+            // Rebuild row-echelon basis of `S_tilde[pivots, C_def(i)]` for the new column set.
+            for &piv_row in &wwb.pivots {
+                let src_row = s_mat_row(&wwb.s_mat, piv_row, col_count);
+                gather_row(src_row, local_cols, row_work);
+                let rank = wwb.echelon_piv_cols.len();
+                reduce_row_against_echelon(row_work, &wwb.echelon, &wwb.echelon_piv_cols, k_cols);
+                if let Some(pcol) = row_work.iter().position(|v| !v.is_zero()) {
+                    let inv = row_work[pcol].inv();
+                    let ech_off = rank * k_cols;
+                    let ech_dst = &mut wwb.echelon[ech_off..ech_off + k_cols];
+                    for (dst, &val) in ech_dst.iter_mut().zip(row_work.iter()) {
+                        *dst = val.mul(inv);
+                    }
+                    wwb.echelon_piv_cols.push(pcol);
                 }
-                let ech_off = p * k_cols;
-                for c in 0..k_cols {
-                    wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
-                }
-            }
-            if let Some(pcol) = (0..k_cols).find(|&c| !wwb.row_work[c].is_zero()) {
-                let inv = wwb.row_work[pcol].inv();
-                let ech_off = rank * k_cols;
-                for c in 0..k_cols {
-                    wwb.echelon[ech_off + c] = wwb.row_work[c].mul(inv);
-                }
-                wwb.echelon_piv_cols.push(pcol);
             }
         }
 
-        // Reduce row `i` on `C_def(i)` against the echelon basis.
-        let src_off = i * col_count;
-        for (c, &q) in wwb.local_cols.iter().enumerate() {
-            wwb.row_work[c] = wwb.s_mat[src_off + q];
-        }
+        // Reduce row `i` on `C_def(i)` against the cached echelon basis.
+        let src_row = s_mat_row(&wwb.s_mat, i, col_count);
+        gather_row(src_row, local_cols, row_work);
         let rank = wwb.echelon_piv_cols.len();
-        for p in 0..rank {
-            let pc = wwb.echelon_piv_cols[p];
-            let factor = wwb.row_work[pc];
-            if factor.is_zero() {
-                continue;
-            }
-            let ech_off = p * k_cols;
-            for c in 0..k_cols {
-                wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
-            }
-        }
+        reduce_row_against_echelon(row_work, &wwb.echelon, &wwb.echelon_piv_cols, k_cols);
 
-        let independent = (0..k_cols).any(|c| !wwb.row_work[c].is_zero());
-        if independent {
+        if let Some(pcol) = row_work.iter().position(|v| !v.is_zero()) {
             if wwb.pivots.len() >= t_limit {
                 return Err(Error::DecodingFailed);
             }
+            let inv = row_work[pcol].inv();
+            let ech_off = rank * k_cols;
+            let ech_dst = &mut wwb.echelon[ech_off..ech_off + k_cols];
+            for (dst, &val) in ech_dst.iter_mut().zip(row_work.iter()) {
+                *dst = val.mul(inv);
+            }
+            wwb.echelon_piv_cols.push(pcol);
             wwb.pivots.push(i);
         }
     }
@@ -255,9 +250,9 @@ fn predict_wwb_cell<F: FieldBuffer>(
     let k_cols = wwb.local_cols.len();
 
     if m == 0 {
-        let row_off = i * col_count;
+        let row = s_mat_row(&wwb.s_mat, i, col_count);
         for &q in &wwb.local_cols {
-            if !wwb.s_mat[row_off + q].is_zero() {
+            if !row[q].is_zero() {
                 return Ok(None);
             }
         }
@@ -266,7 +261,7 @@ fn predict_wwb_cell<F: FieldBuffer>(
 
     if k_cols == 0 {
         for &a in &wwb.usable_rows {
-            if !wwb.s_mat[a * col_count + j].is_zero() {
+            if !s_mat_row(&wwb.s_mat, a, col_count)[j].is_zero() {
                 return Ok(None);
             }
         }
@@ -274,36 +269,37 @@ fn predict_wwb_cell<F: FieldBuffer>(
     }
 
     // Augmented row-echelon on `[A | b]` where `A = S_tilde[I, J_i(u)]`, `b = S_tilde[I, j]`.
+    let local_cols = &wwb.local_cols[..k_cols];
+    let row_work = &mut wwb.row_work[..k_cols];
     wwb.echelon_piv_cols.clear();
     for &a in &wwb.usable_rows {
-        let row_off = a * col_count;
-        for (c, &q) in wwb.local_cols.iter().enumerate() {
-            wwb.row_work[c] = wwb.s_mat[row_off + q];
-        }
-        let mut b_val = wwb.s_mat[row_off + j];
+        let src_row = s_mat_row(&wwb.s_mat, a, col_count);
+        gather_row(src_row, local_cols, row_work);
+        let mut b_val = src_row[j];
 
         let rank = wwb.echelon_piv_cols.len();
-        for p in 0..rank {
-            let pc = wwb.echelon_piv_cols[p];
-            let factor = wwb.row_work[pc];
+        for (p, &pc) in wwb.echelon_piv_cols.iter().enumerate() {
+            let factor = row_work[pc];
             if factor.is_zero() {
                 continue;
             }
             let ech_off = p * k_cols;
-            for c in 0..k_cols {
-                wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
+            let ech_row = &wwb.echelon[ech_off..ech_off + k_cols];
+            for (w, &e) in row_work.iter_mut().zip(ech_row.iter()) {
+                *w = w.sub(factor.mul(e));
             }
             b_val = b_val.sub(factor.mul(wwb.b_piv[p]));
         }
 
-        if let Some(pcol) = (0..k_cols).find(|&c| !wwb.row_work[c].is_zero()) {
+        if let Some(pcol) = row_work.iter().position(|v| !v.is_zero()) {
             if rank >= t_limit {
                 return Err(Error::DecodingFailed);
             }
-            let inv = wwb.row_work[pcol].inv();
+            let inv = row_work[pcol].inv();
             let ech_off = rank * k_cols;
-            for c in 0..k_cols {
-                wwb.echelon[ech_off + c] = wwb.row_work[c].mul(inv);
+            let ech_dst = &mut wwb.echelon[ech_off..ech_off + k_cols];
+            for (dst, &val) in ech_dst.iter_mut().zip(row_work.iter()) {
+                *dst = val.mul(inv);
             }
             wwb.b_piv[rank] = b_val.mul(inv);
             wwb.echelon_piv_cols.push(pcol);
@@ -315,26 +311,23 @@ fn predict_wwb_cell<F: FieldBuffer>(
 
     // `(R1)` test: reduce `c = S_tilde[i, J_i(u)]` against `echelon[0..rank]`,
     // simultaneously accumulating `pred = sum_p mu_p * b_piv[p] = c * z`.
-    let row_off = i * col_count;
-    for (c, &q) in wwb.local_cols.iter().enumerate() {
-        wwb.row_work[c] = wwb.s_mat[row_off + q];
-    }
-    let rank = wwb.echelon_piv_cols.len();
+    let target_row = s_mat_row(&wwb.s_mat, i, col_count);
+    gather_row(target_row, local_cols, row_work);
     let mut pred = Elem::<F>::ZERO;
-    for p in 0..rank {
-        let pc = wwb.echelon_piv_cols[p];
-        let factor = wwb.row_work[pc];
+    for (p, &pc) in wwb.echelon_piv_cols.iter().enumerate() {
+        let factor = row_work[pc];
         if factor.is_zero() {
             continue;
         }
         let ech_off = p * k_cols;
-        for c in 0..k_cols {
-            wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
+        let ech_row = &wwb.echelon[ech_off..ech_off + k_cols];
+        for (w, &e) in row_work.iter_mut().zip(ech_row.iter()) {
+            *w = w.sub(factor.mul(e));
         }
         pred = pred.add(factor.mul(wwb.b_piv[p]));
     }
 
-    if wwb.row_work[..k_cols].iter().any(|v| !v.is_zero()) {
+    if row_work.iter().any(|v| !v.is_zero()) {
         return Ok(None);
     }
 
@@ -362,103 +355,125 @@ pub(crate) fn locate_wwb<F: FieldBuffer>(
     let col_count = table.col_count();
     let last_piv = wwb.pivots[t_prime - 1];
     let mut emitted_any = false;
+    let mut next_piv = 0usize;
+    let mut cached_cols_valid = false;
+    let mut cached_full_rank = false;
 
     for i in 0..row_count {
-        if elim.slot_of(i).is_some() || wwb.pivots.binary_search(&i).is_ok() {
+        if next_piv < t_prime && wwb.pivots[next_piv] == i {
+            next_piv += 1;
+            continue;
+        }
+        if elim.slot_of(i).is_some() {
             continue;
         }
 
         // Contiguous column prefixes guarantee `C_def(max(i, last_piv))` is
         // defined on row `i` and on every discovered pivot row `pivots[0..t']`.
+        // Reuse the factored pivot echelon and `trans` whenever that column set repeats.
         let max_row = i.max(last_piv);
-        wwb.local_cols.clear();
-        for q in 0..col_count {
-            if table.cell_order(max_row, q).is_some() {
-                wwb.local_cols.push(q);
+        let same_cols = cached_cols_valid && cols_match(table, max_row, col_count, &wwb.local_cols);
+        if !same_cols {
+            wwb.local_cols.clear();
+            for q in 0..col_count {
+                if table.cell_order(max_row, q).is_some() {
+                    wwb.local_cols.push(q);
+                }
             }
+            cached_cols_valid = true;
+
+            let k_cols = wwb.local_cols.len();
+            if k_cols < t_prime {
+                cached_full_rank = false;
+                continue;
+            }
+
+            // Row-reduce `S_tilde[pivots, local_cols]` tracking lower-triangular `trans`.
+            let local_cols = &wwb.local_cols[..k_cols];
+            let row_work = &mut wwb.row_work[..k_cols];
+            wwb.echelon_piv_cols.clear();
+            let mut full_rank = true;
+            for a in 0..t_prime {
+                let src_row = s_mat_row(&wwb.s_mat, wwb.pivots[a], col_count);
+                gather_row(src_row, local_cols, row_work);
+                let cur_comb = &mut wwb.cur_comb[..a];
+                cur_comb.fill(Elem::<F>::ZERO);
+
+                for (p, &pc) in wwb.echelon_piv_cols.iter().enumerate() {
+                    let factor = row_work[pc];
+                    if factor.is_zero() {
+                        continue;
+                    }
+                    let ech_off = p * k_cols;
+                    let ech_row = &wwb.echelon[ech_off..ech_off + k_cols];
+                    for (w, &e) in row_work.iter_mut().zip(ech_row.iter()) {
+                        *w = w.sub(factor.mul(e));
+                    }
+                    let tr_off = p * t_prime;
+                    let tr_row = &wwb.trans[tr_off..=tr_off + p];
+                    for (cc, &tr) in cur_comb[..=p].iter_mut().zip(tr_row.iter()) {
+                        *cc = cc.add(factor.mul(tr));
+                    }
+                }
+
+                let Some(pcol) = row_work.iter().position(|v| !v.is_zero()) else {
+                    full_rank = false;
+                    break;
+                };
+                let inv = row_work[pcol].inv();
+                let ech_off = a * k_cols;
+                let ech_dst = &mut wwb.echelon[ech_off..ech_off + k_cols];
+                for (dst, &val) in ech_dst.iter_mut().zip(row_work.iter()) {
+                    *dst = val.mul(inv);
+                }
+                let tr_off = a * t_prime;
+                let tr_dst = &mut wwb.trans[tr_off..=tr_off + a];
+                for (dst, &cc) in tr_dst[..a].iter_mut().zip(cur_comb.iter()) {
+                    *dst = cc.neg().mul(inv);
+                }
+                tr_dst[a] = inv;
+                wwb.echelon_piv_cols.push(pcol);
+            }
+            cached_full_rank = full_rank;
         }
+
+        if !cached_full_rank {
+            continue;
+        }
+
         let k_cols = wwb.local_cols.len();
-        if k_cols < t_prime {
-            continue;
-        }
-
-        // Row-reduce `S_tilde[pivots, local_cols]` tracking lower-triangular `trans`.
-        wwb.echelon_piv_cols.clear();
-        let mut full_rank = true;
-        for a in 0..t_prime {
-            let piv_row = wwb.pivots[a];
-            let src_off = piv_row * col_count;
-            for (c, &q) in wwb.local_cols.iter().enumerate() {
-                wwb.row_work[c] = wwb.s_mat[src_off + q];
-            }
-            wwb.cur_comb[..a].fill(Elem::<F>::ZERO);
-
-            for p in 0..a {
-                let pc = wwb.echelon_piv_cols[p];
-                let factor = wwb.row_work[pc];
-                if factor.is_zero() {
-                    continue;
-                }
-                let ech_off = p * k_cols;
-                for c in 0..k_cols {
-                    wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
-                }
-                let tr_off = p * t_prime;
-                for idx in 0..=p {
-                    wwb.cur_comb[idx] = wwb.cur_comb[idx].add(factor.mul(wwb.trans[tr_off + idx]));
-                }
-            }
-
-            let Some(pcol) = (0..k_cols).find(|&c| !wwb.row_work[c].is_zero()) else {
-                full_rank = false;
-                break;
-            };
-            let inv = wwb.row_work[pcol].inv();
-            let ech_off = a * k_cols;
-            for c in 0..k_cols {
-                wwb.echelon[ech_off + c] = wwb.row_work[c].mul(inv);
-            }
-            let tr_off = a * t_prime;
-            for idx in 0..a {
-                wwb.trans[tr_off + idx] = wwb.cur_comb[idx].neg().mul(inv);
-            }
-            wwb.trans[tr_off + a] = inv;
-            wwb.echelon_piv_cols.push(pcol);
-        }
-
-        if !full_rank {
-            continue;
-        }
+        let local_cols = &wwb.local_cols[..k_cols];
+        let row_work = &mut wwb.row_work[..k_cols];
+        let loc_coeffs = &mut wwb.loc_coeffs[..t_prime];
 
         // Express row `i` on `local_cols` in terms of `pivots[0..t']`.
-        let src_off = i * col_count;
-        for (c, &q) in wwb.local_cols.iter().enumerate() {
-            wwb.row_work[c] = wwb.s_mat[src_off + q];
-        }
-        wwb.loc_coeffs[..t_prime].fill(Elem::<F>::ZERO);
-        for p in 0..t_prime {
-            let pc = wwb.echelon_piv_cols[p];
-            let factor = wwb.row_work[pc];
+        let src_row = s_mat_row(&wwb.s_mat, i, col_count);
+        gather_row(src_row, local_cols, row_work);
+        loc_coeffs.fill(Elem::<F>::ZERO);
+        for (p, &pc) in wwb.echelon_piv_cols.iter().enumerate() {
+            let factor = row_work[pc];
             if factor.is_zero() {
                 continue;
             }
             let ech_off = p * k_cols;
-            for c in 0..k_cols {
-                wwb.row_work[c] = wwb.row_work[c].sub(factor.mul(wwb.echelon[ech_off + c]));
+            let ech_row = &wwb.echelon[ech_off..ech_off + k_cols];
+            for (w, &e) in row_work.iter_mut().zip(ech_row.iter()) {
+                *w = w.sub(factor.mul(e));
             }
             let tr_off = p * t_prime;
-            for idx in 0..=p {
-                wwb.loc_coeffs[idx] = wwb.loc_coeffs[idx].add(factor.mul(wwb.trans[tr_off + idx]));
+            let tr_row = &wwb.trans[tr_off..=tr_off + p];
+            for (lc, &tr) in loc_coeffs[..=p].iter_mut().zip(tr_row.iter()) {
+                *lc = lc.add(factor.mul(tr));
             }
         }
 
-        if (0..k_cols).any(|c| !wwb.row_work[c].is_zero()) {
+        if row_work.iter().any(|v| !v.is_zero()) {
             continue;
         }
 
         expand_locator_terms(
             i,
-            (0..t_prime).map(|a| (wwb.pivots[a], wwb.loc_coeffs[a])),
+            wwb.pivots.iter().copied().zip(loc_coeffs.iter().copied()),
             elim,
             erasure_term_acc,
             locator_terms,
@@ -477,4 +492,56 @@ pub(crate) fn locate_wwb<F: FieldBuffer>(
     }
 
     emitted_any
+}
+
+#[inline]
+fn s_mat_row<F: FieldBuffer>(s_mat: &[Elem<F>], row: usize, col_count: usize) -> &[Elem<F>] {
+    let off = row * col_count;
+    &s_mat[off..off + col_count]
+}
+
+#[inline]
+fn gather_row<F: FieldBuffer>(src_row: &[Elem<F>], local_cols: &[usize], dst: &mut [Elem<F>]) {
+    for (out, &q) in dst.iter_mut().zip(local_cols.iter()) {
+        *out = src_row[q];
+    }
+}
+
+#[inline]
+fn cols_match<F: FieldBuffer>(
+    table: &OrderTable<F>,
+    row: usize,
+    col_count: usize,
+    cached: &[usize],
+) -> bool {
+    let mut idx = 0usize;
+    for q in 0..col_count {
+        if table.cell_order(row, q).is_some() {
+            if cached.get(idx) != Some(&q) {
+                return false;
+            }
+            idx += 1;
+        }
+    }
+    idx == cached.len()
+}
+
+#[inline]
+fn reduce_row_against_echelon<F: FieldBuffer>(
+    row_work: &mut [Elem<F>],
+    echelon: &[Elem<F>],
+    piv_cols: &[usize],
+    k_cols: usize,
+) {
+    for (p, &pc) in piv_cols.iter().enumerate() {
+        let factor = row_work[pc];
+        if factor.is_zero() {
+            continue;
+        }
+        let ech_off = p * k_cols;
+        let ech_row = &echelon[ech_off..ech_off + k_cols];
+        for (w, &e) in row_work.iter_mut().zip(ech_row.iter()) {
+            *w = w.sub(factor.mul(e));
+        }
+    }
 }

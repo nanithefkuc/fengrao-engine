@@ -10,6 +10,7 @@ use order_domain::semigroup::{NumericalSemigroup, SemigroupAlgebra};
 
 use crate::erasure::ErasureScratch;
 use crate::error::Error;
+use crate::evaluate::dot_product_fast;
 use crate::geometry::{charge_bytes, checked_mul, try_reserve_vec, try_vec_with_elem, vec_bytes};
 use crate::params::Limits;
 
@@ -397,7 +398,7 @@ impl<F: FieldBuffer> GeneralCsrWorkspace<F> {
         let b = F::BYTES;
         let len_bytes = (sigma_idx + 1) * b;
         let slab_off = beta_idx * self.bms_stage_count * b;
-        ops::dot_product::<F>(
+        dot_product_fast::<F>(
             &poly_bytes[..len_bytes],
             &self.slab[slab_off..slab_off + len_bytes],
         )
@@ -813,7 +814,7 @@ impl<F: FieldBuffer> GeneralCsrWorkspace<F> {
         );
 
         let slab_off = beta_idx * self.bms_stage_count * b;
-        let d_witness = ops::dot_product::<F>(
+        let d_witness = dot_product_fast::<F>(
             &self.poly_bytes_tmp[..len_bytes],
             &self.slab[slab_off..slab_off + len_bytes],
         );

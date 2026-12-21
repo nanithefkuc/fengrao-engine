@@ -51,12 +51,12 @@ internals = []
 fgf = { version = "4.5.0", default-features = false, features = ["alloc"] }
 gfm = { version = "2.2.4", default-features = false, features = ["alloc"] }
 poly-ring = { version = "2.4.0", default-features = false }
-order-domain = { git = "https://github.com/nanithefkuc/order-domain", tag = "v0.1.0", default-features = false }
+order-domain = { version = "0.1.1", default-features = false }
 rayon = { version = "1.12.0", optional = true }
 
 [dev-dependencies]
 wchannel = { git = "https://github.com/nanithefkuc/wchannel", tag = "v0.2.0" }
-funcfield = { git = "https://github.com/nanithefkuc/funcfield", tag = "v0.1.0", default-features = false }
+funcfield = { version = "0.1.1", default-features = false }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }

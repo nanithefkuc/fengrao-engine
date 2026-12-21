@@ -5,13 +5,13 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::mem::size_of;
 
-use fgf::{Elem, FieldBuffer, ops};
+use fgf::{Elem, FieldBuffer};
 use gfm::dense::{Matrix, Ple, SolveScratch};
 use order_domain::bounds::{OrderKind, OrderTable};
 
 use crate::erasure::ErasureScratch;
 use crate::error::Error;
-use crate::evaluate::{SolveLadder, estimate_gfm_matrix_bytes};
+use crate::evaluate::{SolveLadder, dot_product_fast, estimate_gfm_matrix_bytes};
 use crate::geometry::{
     bitset_words, charge_bytes, checked_mul, try_reserve_vec, try_vec_with_elem, vec_bytes,
 };
@@ -278,7 +278,7 @@ impl<F: FieldBuffer> WbScratch<F> {
         let width = r * F::BYTES;
         let a_off = row * self.stride_bytes;
         let u_off = col * self.stride_bytes;
-        ops::dot_product::<F>(
+        dot_product_fast::<F>(
             &self.alpha_bytes[a_off..a_off + width],
             &self.u_t_bytes[u_off..u_off + width],
         )
