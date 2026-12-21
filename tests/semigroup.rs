@@ -1980,3 +1980,344 @@ fn small_distance_positive_genus_row0_only_and_workspace_limits() {
         Err(Error::ResourceLimit { .. })
     ));
 }
+
+#[test]
+fn semigroup_validate_csr_horizon_and_check_mask_guards() {
+    let od = OdLimits::default();
+    let limits = Limits::default();
+
+    // 1. checks.horizon() > alg_horizon => InvalidCheckMask
+    let sg_small = NumericalSemigroup::new(&[2, 3], 4, od).expect("sg");
+    let one = Elem::<Gf7>::ONE;
+    let rel11 = [AperyTerm::new(0, 3, one)];
+    let ap_small = AperyRelations::<Gf7>::new(&sg_small, &[(1, 1, &rel11)], od).expect("ap");
+    let alg_small = SemigroupAlgebra::from_apery(sg_small, ap_small, od).expect("alg");
+    let over_mask = CheckMask::contiguous(5).expect("c5");
+    assert!(matches!(
+        Completer::new(alg_small, over_mask, limits),
+        Err(Error::InvalidCheckMask { .. })
+    ));
+
+    // 2. CSR algebra with u_min < conductor and horizon too small => InsufficientHorizon
+    let sg_big = NumericalSemigroup::new(&[4, 5, 6, 7], 3, od).expect("sg_big");
+    let ap_big = AperyRelations::<Gf7>::new(
+        &sg_big,
+        &[
+            (1, 1, &[AperyTerm::new(2, 1, one)]),
+            (1, 2, &[AperyTerm::new(3, 1, one)]),
+            (1, 3, &[AperyTerm::new(0, 3, one)]),
+            (2, 2, &[AperyTerm::new(0, 3, one)]),
+            (2, 3, &[AperyTerm::new(1, 2, one)]),
+            (3, 3, &[AperyTerm::new(2, 2, one)]),
+        ],
+        od,
+    )
+    .expect("ap_big");
+    let alg_big = SemigroupAlgebra::from_apery(sg_big, ap_big, od).expect("alg_big");
+    let csr_trunc = alg_big.to_general_algebra(od).expect("csr_trunc");
+    let c2 = CheckMask::contiguous(2).expect("c2");
+    assert!(matches!(
+        Completer::new(csr_trunc, c2, limits),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    // 3. d_FR = 2 with 0 erasures on nonzero syndrome, TooManyErasures, and d_FR = 1 decode_syndromes_into.
+    let pts: Vec<Elem<Gf7>> = (1..=6).map(fe::<Gf7>).collect();
+    let (rs_alg, rs_eval) = build_rs::<Gf7>(6, &pts);
+    let d2_dec = Decoder::new(
+        rs_alg.clone(),
+        CheckMask::contiguous(1).expect("c1"),
+        rs_eval.clone(),
+        limits,
+    )
+    .expect("d2");
+    let mut d2_ws = d2_dec.workspace().expect("d2_ws");
+    assert_eq!(
+        d2_dec.decode_syndromes_into(&[fe::<Gf7>(3)], &mut d2_ws),
+        Err(Error::DecodingFailed)
+    );
+    let mut w = pack_word::<Gf7>(&[fe::<Gf7>(1); 6]);
+    assert!(matches!(
+        d2_dec.decode_with_erasures_into(&mut w, &[0, 1], &mut d2_ws),
+        Err(Error::TooManyErasures {
+            count: 2,
+            max_erasures: 1
+        })
+    ));
+
+    // d_FR = 1 (mask missing 0) with nonzero syndrome => DecodingFailed
+    let d1_dec = Decoder::new(
+        rs_alg,
+        CheckMask::from_indices(6, &[1]).expect("c1_only"),
+        rs_eval,
+        limits,
+    )
+    .expect("d1");
+    let mut d1_ws = d1_dec.workspace().expect("d1_ws");
+    assert_eq!(
+        d1_dec.decode_syndromes_into(&[fe::<Gf7>(2)], &mut d1_ws),
+        Err(Error::DecodingFailed)
+    );
+
+    // 4. decode_syndromes_with_erasures_into TooManyErasures + mixed erasures+errors on BOTH
+    //    Apéry-Hankel and GeneralCsr backends over positive-genus `<2, 3>` elliptic curve.
+    let sg_ell = NumericalSemigroup::new(&[2, 3], 18, od).expect("sg_ell");
+    let ap_ell = AperyRelations::<Gf7>::new(&sg_ell, &[(1, 1, &[AperyTerm::new(0, 3, one)])], od)
+        .expect("ap_ell");
+    let alg_ell = SemigroupAlgebra::from_apery(sg_ell, ap_ell, od).expect("alg_ell");
+    let csr_ell = alg_ell.to_general_algebra(od).expect("csr_ell");
+    // Points on y^2 = x^3 over GF(7): (t^2, t^3) for t = 0..6 (7 distinct points; 0 is singular but satisfies y^2=x^3).
+    let ell_x: Vec<Elem<Gf7>> = (0..7).map(|t| fe::<Gf7>((t * t) % 7)).collect();
+    let ell_y: Vec<Elem<Gf7>> = (0..7).map(|t| fe::<Gf7>((t * t * t) % 7)).collect();
+    let eval_ell =
+        EvaluationTable::from_apery_values(&alg_ell, &ell_x, &[&ell_y], od).expect("eval_ell");
+    let checks_ell = CheckMask::contiguous(8).expect("c8");
+    for alg_case in [alg_ell, csr_ell] {
+        let dec_ell =
+            Decoder::new(alg_case, checks_ell.clone(), eval_ell.clone(), limits).expect("dec_ell");
+        let mut ws_ell = dec_ell.workspace().expect("ws_ell");
+        let max_er = dec_ell.max_erasures();
+        let too_many: Vec<usize> = (0..=max_er.min(6)).collect();
+        if too_many.len() > max_er {
+            assert!(matches!(
+                dec_ell.decode_syndromes_with_erasures_into(
+                    &[Elem::<Gf7>::ZERO; 8],
+                    &too_many,
+                    &mut ws_ell
+                ),
+                Err(Error::TooManyErasures { .. })
+            ));
+        }
+        // Mixed 2 errors + 1 erasure and 1 error + 3 erasures across both backends.
+        for &(errs, erasures) in &[
+            (&[(1usize, 3u64), (5, 4)][..], &[0usize][..]),
+            (&[(2, 5), (6, 2)][..], &[0, 3][..]),
+            (&[(4, 6)][..], &[0, 1, 2][..]),
+        ] {
+            let mut vec_e = vec![Elem::<Gf7>::ZERO; 7];
+            for &(p, m) in errs {
+                vec_e[p] = fe::<Gf7>(m);
+            }
+            for &p in erasures {
+                vec_e[p] = fe::<Gf7>(1);
+            }
+            let mut word = pack_word::<Gf7>(&vec_e);
+            if dec_ell
+                .max_errors_for_erasures(erasures.len())
+                .is_some_and(|t| t >= errs.len())
+            {
+                let out = dec_ell
+                    .decode_with_erasures_into(&mut word, erasures, &mut ws_ell)
+                    .expect("mixed ell decode");
+                assert_eq!(out.unflagged_errors(), errs.len());
+                assert!(ops::is_zero::<Gf7>(&word));
+            }
+        }
+    }
+}
+
+#[test]
+fn semigroup_pure_erasure_post_bms_erasure_and_validation_guards() {
+    let od = OdLimits::default();
+    let limits = Limits::default();
+    let one = Elem::<Gf7>::ONE;
+
+    // Elliptic `<2, 3>` over GF(7): test both Apéry-Hankel and GeneralCsr backends on:
+    //  (a) pure-erasure fast path (`t_max == 0`, `erased.len() == max_erasures`)
+    //  (b) post-BMS erasure path (`t_max >= 1`, `erased` nonempty, 0 unflagged errors -> delta_err == 0)
+    //  (c) validation rejection guards (bad check horizon, short eval, corrupted eval, dup points)
+    let sg_ell = NumericalSemigroup::new(&[2, 3], 18, od).expect("sg_ell");
+    let ap_ell = AperyRelations::<Gf7>::new(&sg_ell, &[(1, 1, &[AperyTerm::new(0, 3, one)])], od)
+        .expect("ap_ell");
+    let alg_ell = SemigroupAlgebra::from_apery(sg_ell, ap_ell, od).expect("alg_ell");
+    let csr_ell = alg_ell.to_general_algebra(od).expect("csr_ell");
+    let ell_x: Vec<Elem<Gf7>> = (0..7).map(|t| fe::<Gf7>((t * t) % 7)).collect();
+    let ell_y: Vec<Elem<Gf7>> = (0..7).map(|t| fe::<Gf7>((t * t * t) % 7)).collect();
+    let eval_ell =
+        EvaluationTable::from_apery_values(&alg_ell, &ell_x, &[&ell_y], od).expect("eval_ell");
+    let checks_ell = CheckMask::contiguous(8).expect("c8");
+
+    for alg_case in [alg_ell.clone(), csr_ell] {
+        let dec =
+            Decoder::new(alg_case, checks_ell.clone(), eval_ell.clone(), limits).expect("dec");
+        let mut ws = dec.workspace().expect("ws");
+        let max_er = dec.max_erasures().min(6);
+        assert!(max_er >= 2);
+
+        // (a) Pure-erasure fast path: exactly `max_erasures` erasures (t_max == 0)
+        if max_er == dec.max_erasures() {
+            let er_pos: Vec<usize> = (0..max_er).collect();
+            let mut vec_e = vec![Elem::<Gf7>::ZERO; 7];
+            for (i, &p) in er_pos.iter().enumerate() {
+                vec_e[p] = fe::<Gf7>((i as u64 % 6) + 1);
+            }
+            let mut word = pack_word::<Gf7>(&vec_e);
+            let out = dec
+                .decode_with_erasures_into(&mut word, &er_pos, &mut ws)
+                .expect("pure erasure fast path");
+            assert_eq!(out.unflagged_errors(), 0);
+            assert_eq!(out.erasures(), max_er);
+            assert!(ops::is_zero::<Gf7>(&word));
+        }
+
+        // (b) Post-BMS erasure path: 2 erasures with 0 unflagged errors (t_max >= 1, delta_err == 0!)
+        let er2 = [1usize, 4];
+        let mut vec_e2 = vec![Elem::<Gf7>::ZERO; 7];
+        vec_e2[1] = fe::<Gf7>(3);
+        vec_e2[4] = fe::<Gf7>(5);
+        let mut word2 = pack_word::<Gf7>(&vec_e2);
+        let out2 = dec
+            .decode_with_erasures_into(&mut word2, &er2, &mut ws)
+            .expect("post-BMS erasure path");
+        assert_eq!(out2.positions(), &[1, 4]);
+        assert_eq!(out2.magnitudes(), &[fe::<Gf7>(3), fe::<Gf7>(5)]);
+        assert_eq!(out2.unflagged_errors(), 0);
+        assert_eq!(out2.erasures(), 2);
+        assert!(ops::is_zero::<Gf7>(&word2));
+    }
+
+    // (c) Validation error paths on semigroup::validate:
+    let bad_checks = CheckMask::from_indices(alg_ell.horizon_count() + 2, &[0]).expect("bad_hi");
+    assert!(matches!(
+        Completer::new(alg_ell.clone(), bad_checks, limits),
+        Err(Error::InvalidCheckMask { .. }) | Err(Error::InsufficientHorizon { .. })
+    ));
+
+    let row0 = [one; 7];
+    let eval_short = EvaluationTable::from_rows(&[&row0], od).expect("short");
+    assert!(matches!(
+        Decoder::new(alg_ell.clone(), checks_ell.clone(), eval_short, limits),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+
+    // Corrupted evaluation row violates semigroup product relation
+    let mut bad_rows: Vec<Vec<Elem<Gf7>>> = (0..eval_ell.basis_count())
+        .map(|r| (0..7).map(|p| eval_ell.eval_at(r, p)).collect())
+        .collect();
+    bad_rows[2][1] = bad_rows[2][1].add(one);
+    let bad_slices: Vec<&[Elem<Gf7>]> = bad_rows.iter().map(Vec::as_slice).collect();
+    let eval_corrupt = EvaluationTable::from_rows(&bad_slices, od).expect("corrupt");
+    assert!(matches!(
+        Decoder::new(alg_ell.clone(), checks_ell.clone(), eval_corrupt, limits),
+        Err(Error::InvalidEvaluationTable { .. })
+    ));
+
+    // Duplicate points (satisfies relations, fails rank / distinctness if checked or decodes cleanly)
+    let dup_x = vec![ell_x[0]; 7];
+    let dup_y = vec![ell_y[0]; 7];
+    let eval_dup = EvaluationTable::from_apery_values(&alg_ell, &dup_x, &[&dup_y], od).expect("d");
+    let _ = Decoder::new(alg_ell, checks_ell, eval_dup, limits);
+
+    // (d) Large SolveLadder on GF(13) RS (`max_erasures = 10` -> buckets 4, 8, 10)
+    let sg12 = NumericalSemigroup::new(&[1], 16, od).expect("sg12");
+    let ap12 = AperyRelations::<Gf13>::new(&sg12, &[], od).expect("ap12");
+    let alg12 = SemigroupAlgebra::from_apery(sg12, ap12, od).expect("alg12");
+    let pts12: Vec<Elem<Gf13>> = (1..=12).map(fe::<Gf13>).collect();
+    let eval12 = EvaluationTable::from_apery_values(&alg12, &pts12, &[], od).expect("eval12");
+    let checks10 = CheckMask::contiguous(10).expect("c10");
+    let dec12 = Decoder::new(alg12, checks10, eval12, limits).expect("dec12");
+    assert_eq!(dec12.max_errors(), 5);
+    assert_eq!(dec12.max_erasures(), 10);
+    let mut ws12 = dec12.workspace().expect("ws12");
+
+    // 9 pure erasures + 1 zero erasure = 10 erasures (pure-erasure bucket 10)
+    let mut v10 = vec![Elem::<Gf13>::ZERO; 12];
+    for (i, slot) in v10.iter_mut().enumerate().take(9) {
+        *slot = fe::<Gf13>((i as u64) + 1);
+    }
+    let mut w10 = pack_word::<Gf13>(&v10);
+    let er10: Vec<usize> = (0..10).collect();
+    let out10 = dec12
+        .decode_with_erasures_into(&mut w10, &er10, &mut ws12)
+        .expect("10 erasures");
+    assert_eq!(out10.unflagged_errors(), 0);
+    assert_eq!(out10.positions().len(), 9);
+    assert!(ops::is_zero::<Gf13>(&w10));
+
+    // (e) GeneralCsr clone, d_FR == 1 GeneralCsr, and u_min < sg.conductor() InsufficientHorizon
+    let sg_35 = NumericalSemigroup::new(&[3, 5], 5, od).expect("sg35");
+    assert_eq!(sg_35.conductor(), 8);
+    let ap_35 = AperyRelations::<Gf7>::new(
+        &sg_35,
+        &[
+            (1, 1, &[AperyTerm::new(0, 2, one)]), // a_1 = 5? Wait: a_1 = 10, a_2 = 5! Let's use <2, 5> (m1=2, conductor=4, a=[0,5])?
+            (1, 2, &[AperyTerm::new(0, 5, one)]),
+            (2, 2, &[AperyTerm::new(1, 0, one)]),
+        ],
+        od,
+    );
+    drop(ap_35);
+    // Clean <2, 7> (m1 = 2, conductor = 6, max_element = 4 => nongaps = [0, 2, 4], a = [0, 7]):
+    // u_min for contiguous(3) ([0, 2, 4] known => d_FR = 2 => u_min = 4 + 2 = 6? Try <2, 9>, conductor = 8, max_element = 4:
+    // nongaps = [0, 2, 4], d_FR = 2 for [0, 2, 4]? Wait: nu(6) = 4, nu(7) = 0, nu(9) = 2! u_min = 4 + 2 = 6 < conductor = 8!
+    let sg_29 = NumericalSemigroup::new(&[2, 9], 4, od).expect("sg29");
+    assert_eq!(sg_29.conductor(), 8);
+    let ap_29 = AperyRelations::<Gf7>::new(&sg_29, &[(1, 1, &[AperyTerm::new(0, 9, one)])], od)
+        .expect("ap29");
+    let alg_29 = SemigroupAlgebra::from_apery(sg_29, ap_29, od).expect("alg29");
+    let csr_29 = alg_29.to_general_algebra(od).expect("csr29");
+    // d_FR = 2 on checks = [0, 1, 2] => u_min = 6 < conductor(8) and 6 > max_element(4)!
+    assert!(matches!(
+        Completer::new(
+            csr_29.clone(),
+            CheckMask::contiguous(3).expect("c3"),
+            limits
+        ),
+        Err(Error::InsufficientHorizon { .. })
+    ));
+    // d_FR == 1 on GeneralCsr (CheckMask missing 0) + GeneralCsr Clone!
+    let c_d1 = CheckMask::from_indices(csr_29.horizon_count(), &[1]).expect("c_d1");
+    let comp_d1 = Completer::new(csr_29.clone(), c_d1.clone(), limits).expect("comp_d1");
+    let _comp_d1_clone = comp_d1.clone();
+    let row0_29 = [one; 2];
+    let row1_29 = [fe::<Gf7>(1), fe::<Gf7>(2)];
+    let eval_29 = EvaluationTable::from_rows(&[&row0_29, &row1_29], od).expect("eval29");
+    let dec_d1 = Decoder::new(csr_29, c_d1, eval_29, limits).expect("dec_d1");
+    let _dec_d1_clone = dec_d1.clone();
+
+    // (f) 8-error GF(256) RS decode (locator has 9 nonzero terms -> hits locate.rs 8-term chunk gather!)
+    let sg24 = NumericalSemigroup::new(&[1], 28, od).expect("sg24");
+    let ap24 = AperyRelations::<Aes8>::new(&sg24, &[], od).expect("ap24");
+    let alg24 = SemigroupAlgebra::from_apery(sg24, ap24, od).expect("alg24");
+    let pts24: Vec<Elem<Aes8>> = (1..=24u128)
+        .map(|i| Elem::<Aes8>::from_index(i).expect("aes"))
+        .collect();
+    let eval24 = EvaluationTable::from_apery_values(&alg24, &pts24, &[], od).expect("eval24");
+    let checks16 = CheckMask::contiguous(16).expect("c16");
+    let dec24 = Decoder::new(alg24, checks16, eval24, limits).expect("dec24");
+    let mut v24 = vec![Elem::<Aes8>::ZERO; 24];
+    for k in 0..8usize {
+        v24[k * 3] = Elem::<Aes8>::from_index((k as u128) + 2).expect("aes");
+    }
+    let mut w24 = pack_word::<Aes8>(&v24);
+    let mut ws24 = dec24.workspace().expect("ws24");
+    let out24 = dec24.decode_into(&mut w24, &mut ws24).expect("8-err gf256");
+    assert_eq!(out24.positions().len(), 8);
+    assert!(ops::is_zero::<Aes8>(&w24));
+
+    // (g) Out-of-radius syndrome sweeps on `<2, 3>` across BOTH Apéry-Hankel and GeneralCsr
+    //     (exercises Boyer-Moore flip `balance = w - balance`, tie/fail, and out-of-radius BMS guards).
+    let sg_e2 = NumericalSemigroup::new(&[2, 3], 22, od).expect("sg_e2");
+    let ap_e2 = AperyRelations::<Gf7>::new(&sg_e2, &[(1, 1, &[AperyTerm::new(0, 3, one)])], od)
+        .expect("ap_e2");
+    let alg_e2 = SemigroupAlgebra::from_apery(sg_e2, ap_e2, od).expect("alg_e2");
+    let csr_e2 = alg_e2.to_general_algebra(od).expect("csr_e2");
+    let c_e2 = CheckMask::contiguous(8).expect("ce2");
+    for alg_case in [alg_e2, csr_e2] {
+        let comp = Completer::new(alg_case, c_e2.clone(), limits).expect("comp");
+        let _cloned = comp.clone();
+        let mut ws = comp.workspace().expect("ws");
+        for seed in 1u64..120 {
+            let mut s = seed;
+            let syn: Vec<Elem<Gf7>> = (0..8)
+                .map(|_| {
+                    s = s
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    fe::<Gf7>(s % 7)
+                })
+                .collect();
+            let _ = comp.complete_syndromes_into(&syn, &mut ws);
+        }
+    }
+}

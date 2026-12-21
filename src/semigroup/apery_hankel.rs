@@ -10,6 +10,7 @@ use order_domain::semigroup::{AperyRelations, NumericalSemigroup, SemigroupAlgeb
 
 use crate::erasure::ErasureScratch;
 use crate::error::Error;
+use crate::evaluate::dot_product_fast;
 use crate::geometry::{charge_bytes, checked_mul, try_reserve_vec, try_vec_with_elem, vec_bytes};
 use crate::params::Limits;
 
@@ -56,9 +57,11 @@ pub(crate) struct AperyWorkspace<F: FieldBuffer> {
     sigma_err_next: Vec<usize>,
     discrepancies: Vec<Elem<F>>,
     has_test: Vec<bool>,
+    has_voted: Vec<bool>,
     is_case_b: Vec<bool>,
     is_minimal: Vec<bool>,
     min_classes: Vec<usize>,
+    stage_pairs: Vec<(usize, usize, usize, Elem<F>)>,
     votes: Vec<(Elem<F>, usize)>,
 }
 
@@ -107,6 +110,9 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         let idx_bytes = vec_bytes::<usize>(m1, "apery threshold vec")?;
         let elem_bytes = vec_bytes::<Elem<F>>(m1, "apery scalar vec")?;
         let bool_bytes = vec_bytes::<bool>(m1, "apery flag vec")?;
+        let pair_scratch_cap = m1 / 2 + 1;
+        let pair_scratch_bytes =
+            vec_bytes::<(usize, usize, usize, Elem<F>)>(pair_scratch_cap, "apery stage pairs")?;
         let vote_bytes = vec_bytes::<(Elem<F>, usize)>(m1, "apery votes vec")?;
 
         charge_bytes(budget, t_id_bytes, "apery T[0,r] table", limits)?;
@@ -120,9 +126,10 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         for _ in 0..3 {
             charge_bytes(budget, elem_bytes, "apery elem scratch", limits)?;
         }
-        for _ in 0..3 {
+        for _ in 0..4 {
             charge_bytes(budget, bool_bytes, "apery bool scratch", limits)?;
         }
+        charge_bytes(budget, pair_scratch_bytes, "apery stage pairs", limits)?;
         charge_bytes(budget, vote_bytes, "apery vote scratch", limits)?;
 
         Ok(Self {
@@ -150,9 +157,11 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
             sigma_err_next: try_vec_with_elem(0usize, m1, "apery sigma_err_next")?,
             discrepancies: try_vec_with_elem(Elem::<F>::ZERO, m1, "apery discrepancies")?,
             has_test: try_vec_with_elem(false, m1, "apery has_test")?,
+            has_voted: try_vec_with_elem(false, m1, "apery has_voted")?,
             is_case_b: try_vec_with_elem(false, m1, "apery is_case_b")?,
             is_minimal: try_vec_with_elem(false, m1, "apery is_minimal")?,
             min_classes: try_reserve_vec(m1, "apery min classes")?,
+            stage_pairs: try_reserve_vec(pair_scratch_cap, "apery stage pairs")?,
             votes: try_reserve_vec(m1, "apery votes")?,
         })
     }
@@ -320,16 +329,19 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
             let (r_u, k_u) = plan.ext_apery_rk[stage_idx];
             let known_pos = plan.known_pos_of_stage[stage_idx];
 
-            if known_pos == ABSENT {
-                self.fill_stage_unknown_tails(apery, plan, u, r_u, k_u);
-                let s_u = self.vote_unknown_stage(plan, u)?;
-                self.finalize_stage_unknown(plan, u, r_u, k_u, s_u);
+            let s_u = if known_pos == ABSENT {
+                let voted = self.vote_and_fill_unknown_stage(apery, plan, u, r_u, k_u)?;
+                delta_err_size =
+                    self.bms_update_stage(sg, apery, plan, u, voted, true, t_max, delta_err_size)?;
+                continue;
             } else {
-                let s_u = known_syndromes[known_pos];
-                self.fill_stage_known(apery, plan, u, r_u, k_u, s_u);
-            }
+                let known = known_syndromes[known_pos];
+                self.fill_stage_known(apery, plan, u, r_u, k_u, known);
+                known
+            };
 
-            delta_err_size = self.bms_update_stage(sg, apery, plan, u, t_max, delta_err_size)?;
+            delta_err_size =
+                self.bms_update_stage(sg, apery, plan, u, s_u, false, t_max, delta_err_size)?;
         }
 
         self.compute_minimal_flags(sg);
@@ -355,8 +367,7 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
             let sigma = self.sigma_tot[r];
             debug_assert!(u >= sigma);
             let k1 = (u - sigma) / m1;
-            self.t_set(0, r, k_u, Elem::<F>::ZERO);
-            let d0 = self.eval_discrepancy_of_class(plan, r, sigma, 0, k1, poly_stride);
+            let d0 = self.eval_discrepancy_excluding_lead(plan, r, sigma, 0, k1, poly_stride);
             self.t_set(0, r, k_u, d0.neg());
         }
 
@@ -440,6 +451,39 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
     }
 
     #[inline]
+    fn eval_discrepancy_excluding_lead(
+        &self,
+        plan: &AperyPlan<F>,
+        class_r: usize,
+        sigma: usize,
+        beta_r: usize,
+        beta_k: usize,
+        poly_stride: usize,
+    ) -> Elem<F> {
+        let b = F::BYTES;
+        let m1 = self.m1;
+        let strip_bytes = self.k_sigma * b;
+        let poly_bytes = &self.f_cur[class_r * poly_stride..(class_r + 1) * poly_stride];
+        let mut acc = Elem::<F>::ZERO;
+        for (r2, &a_r2) in plan.apery_set.iter().enumerate().take(m1) {
+            if sigma < a_r2 {
+                continue;
+            }
+            let len = (sigma - a_r2) / m1 + 1;
+            let eff_len = if r2 == class_r { len - 1 } else { len };
+            if eff_len == 0 {
+                continue;
+            }
+            let p_off = r2 * strip_bytes;
+            let p_slice = &poly_bytes[p_off..p_off + eff_len * b];
+            let t_strip = self.t_strip(beta_r, r2);
+            let t_slice = &t_strip[beta_k * b..(beta_k + eff_len) * b];
+            acc = acc.add(dot_product_fast::<F>(p_slice, t_slice));
+        }
+        acc
+    }
+
+    #[inline]
     fn eval_discrepancy_slice(
         &self,
         plan: &AperyPlan<F>,
@@ -461,7 +505,7 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
             let p_slice = &poly_bytes[p_off..p_off + len * b];
             let t_strip = self.t_strip(beta_r, r2);
             let t_slice = &t_strip[beta_k * b..(beta_k + len) * b];
-            acc = acc.add(ops::dot_product::<F>(p_slice, t_slice));
+            acc = acc.add(dot_product_fast::<F>(p_slice, t_slice));
         }
         acc
     }
@@ -501,105 +545,89 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         }
     }
 
-    fn fill_stage_unknown_tails(
-        &mut self,
-        apery: &AperyRelations<F>,
-        plan: &AperyPlan<F>,
-        u: usize,
-        r_u: usize,
-        k_u: usize,
-    ) {
-        self.t_set(0, r_u, k_u, Elem::<F>::ZERO);
-        let m1 = self.m1;
-        let u_mod = u % m1;
-        for r1 in 1..m1 {
-            let r2 = if u_mod >= r1 {
-                u_mod - r1
-            } else {
-                m1 + u_mod - r1
-            };
-            if r2 < r1 {
-                continue;
-            }
-            let sum_a = plan.apery_set[r1] + plan.apery_set[r2];
-            if u < sum_a {
-                continue;
-            }
-            let k = (u - sum_a) / m1;
-            let mut acc = Elem::<F>::ZERO;
-            for &term in &apery.relation_terms(r1, r2)[1..] {
-                let s_val = self.t_get(0, term.residue(), k + term.x_power());
-                acc = acc.add(term.coeff().mul(s_val));
-            }
-            self.t_set(r1, r2, k, acc);
-        }
-    }
-
-    fn finalize_stage_unknown(
+    #[inline]
+    fn record_unknown_vote(
         &mut self,
         plan: &AperyPlan<F>,
         u: usize,
-        r_u: usize,
-        k_u: usize,
-        s_u: Elem<F>,
+        r: usize,
+        r_prime: usize,
+        t_tail: Elem<F>,
+        poly_stride: usize,
+        total_weight: &mut usize,
     ) {
-        self.t_set(0, r_u, k_u, s_u);
-        if s_u.is_zero() {
+        let sum = self.sigma_tot[r] + self.sigma_err[r_prime];
+        if u < sum {
             return;
         }
-        let m1 = self.m1;
-        let u_mod = u % m1;
-        for r1 in 1..m1 {
-            let r2 = if u_mod >= r1 {
-                u_mod - r1
-            } else {
-                m1 + u_mod - r1
-            };
-            if r2 < r1 {
-                continue;
-            }
-            let sum_a = plan.apery_set[r1] + plan.apery_set[r2];
-            if u < sum_a {
-                continue;
-            }
-            let k = (u - sum_a) / m1;
-            let cur = self.t_get(r1, r2, k);
-            let add = plan.c_lead_at(r1, r2).mul(s_u);
-            self.t_set(r1, r2, k, cur.add(add));
-        }
-    }
-
-    fn vote_unknown_stage(&mut self, plan: &AperyPlan<F>, u: usize) -> Result<Elem<F>, Error> {
-        let m1 = self.m1;
-        let u_mod = u % m1;
-        let poly_stride = self.poly_stride_bytes();
-        self.votes.clear();
-        let mut total_weight = 0usize;
-
-        for r in 0..m1 {
-            let r_prime = if u_mod >= r {
-                u_mod - r
-            } else {
-                m1 + u_mod - r
-            };
-            let sum_sigma = self.sigma_tot[r] + self.sigma_err[r_prime];
-            if u < sum_sigma {
-                continue;
-            }
-            let weight = (u - sum_sigma) / m1 + 1;
-            let beta = u - self.sigma_tot[r];
-            let beta_k = (beta - plan.apery_set[r_prime]) / m1;
-            let d0 = self.eval_discrepancy_of_class(
+        let weight = (u - sum) / self.m1 + 1;
+        let beta_k = (u - self.sigma_tot[r] - plan.apery_set[r_prime]) / self.m1;
+        let d0 = self
+            .eval_discrepancy_excluding_lead(
                 plan,
                 r,
                 self.sigma_tot[r],
                 r_prime,
                 beta_k,
                 poly_stride,
-            );
-            let s_hat = d0.neg().mul(plan.c_lead_inv_at(r, r_prime));
-            self.votes.push((s_hat, weight));
-            total_weight += weight;
+            )
+            .add(t_tail);
+        let s_hat = d0.neg().mul(plan.c_lead_inv_at(r, r_prime));
+        self.discrepancies[r] = d0;
+        self.has_voted[r] = true;
+        self.votes.push((s_hat, weight));
+        *total_weight += weight;
+    }
+
+    /// Fuse unknown-stage relation tails, discrepancy voting, and final `T`
+    /// writes into a single pass over unordered residue pairs `{r1, r2}` while
+    /// caching base discrepancies `d0[r]` for immediate reuse in BMS updates.
+    fn vote_and_fill_unknown_stage(
+        &mut self,
+        apery: &AperyRelations<F>,
+        plan: &AperyPlan<F>,
+        u: usize,
+        r_u: usize,
+        k_u: usize,
+    ) -> Result<Elem<F>, Error> {
+        let m1 = self.m1;
+        let u_mod = u % m1;
+        let poly_stride = self.poly_stride_bytes();
+        self.votes.clear();
+        self.stage_pairs.clear();
+        self.has_voted.fill(false);
+        let mut total_weight = 0usize;
+
+        for r1 in 0..m1 {
+            let r2 = if u_mod >= r1 {
+                u_mod - r1
+            } else {
+                m1 + u_mod - r1
+            };
+            if r2 < r1 {
+                continue;
+            }
+            let sum_a = plan.apery_set[r1] + plan.apery_set[r2];
+            if u < sum_a {
+                continue;
+            }
+            let k = (u - sum_a) / m1;
+            let t_tail = if r1 == 0 {
+                Elem::<F>::ZERO
+            } else {
+                let mut acc = Elem::<F>::ZERO;
+                for &term in &apery.relation_terms(r1, r2)[1..] {
+                    let s_val = self.t_get(0, term.residue(), k + term.x_power());
+                    acc = acc.add(term.coeff().mul(s_val));
+                }
+                self.stage_pairs.push((r1, r2, k, acc));
+                acc
+            };
+
+            self.record_unknown_vote(plan, u, r1, r2, t_tail, poly_stride, &mut total_weight);
+            if r2 != r1 {
+                self.record_unknown_vote(plan, u, r2, r1, t_tail, poly_stride, &mut total_weight);
+            }
         }
 
         if total_weight == 0 {
@@ -633,6 +661,20 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         if cand_weight <= total_weight - cand_weight {
             return Err(Error::DecodingFailed);
         }
+
+        self.t_set(0, r_u, k_u, cand);
+        if cand.is_zero() {
+            for i in 0..self.stage_pairs.len() {
+                let (r1, r2, k, t_tail) = self.stage_pairs[i];
+                self.t_set(r1, r2, k, t_tail);
+            }
+        } else {
+            for i in 0..self.stage_pairs.len() {
+                let (r1, r2, k, t_tail) = self.stage_pairs[i];
+                let val = t_tail.add(plan.c_lead_at(r1, r2).mul(cand));
+                self.t_set(r1, r2, k, val);
+            }
+        }
         Ok(cand)
     }
 
@@ -642,15 +684,32 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         apery: &AperyRelations<F>,
         plan: &AperyPlan<F>,
         u: usize,
+        s_u: Elem<F>,
+        reuse_votes: bool,
         t_max: usize,
         delta_err_size: usize,
     ) -> Result<usize, Error> {
         let m1 = self.m1;
+        let u_mod = u % m1;
         let poly_stride = self.poly_stride_bytes();
         let mut any_case_b = false;
 
-        // Pass 1: evaluate all discrepancies against immutable F_cur and T.
+        // Pass 1: evaluate remaining discrepancies against immutable F_cur and T.
         for r in 0..m1 {
+            if reuse_votes && self.has_voted[r] {
+                let r_prime = if u_mod >= r {
+                    u_mod - r
+                } else {
+                    m1 + u_mod - r
+                };
+                self.has_test[r] = true;
+                let d = self.discrepancies[r].add(plan.c_lead_at(r, r_prime).mul(s_u));
+                self.discrepancies[r] = d;
+                let case_b = !d.is_zero();
+                self.is_case_b[r] = case_b;
+                any_case_b |= case_b;
+                continue;
+            }
             let sigma = self.sigma_tot[r];
             if u < sigma {
                 self.has_test[r] = false;
@@ -835,9 +894,16 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
                 let Some(old_w) = found else {
                     return Err(Error::DecodingFailed);
                 };
-                dst.copy_from_slice(&self.g_cur[old_w * poly_stride..(old_w + 1) * poly_stride]);
+                let old_ord = self.g_cur_ord[old_w];
+                copy_active_apery_poly::<F>(
+                    dst,
+                    &self.g_cur[old_w * poly_stride..(old_w + 1) * poly_stride],
+                    old_ord,
+                    self.k_sigma,
+                    &plan.apery_set,
+                );
                 self.g_next_mu[dst_slot] = self.g_cur_mu[old_w];
-                self.g_next_ord[dst_slot] = self.g_cur_ord[old_w];
+                self.g_next_ord[dst_slot] = old_ord;
                 self.g_next_disc_inv[dst_slot] = self.g_cur_disc_inv[old_w];
             } else {
                 let r = if u_mod >= q {
@@ -848,9 +914,16 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
                 if !self.is_case_b[r] || u - self.sigma_tot[r] != mu {
                     return Err(Error::DecodingFailed);
                 }
-                dst.copy_from_slice(&self.f_cur[r * poly_stride..(r + 1) * poly_stride]);
+                let ord = self.sigma_tot[r];
+                copy_active_apery_poly::<F>(
+                    dst,
+                    &self.f_cur[r * poly_stride..(r + 1) * poly_stride],
+                    ord,
+                    self.k_sigma,
+                    &plan.apery_set,
+                );
                 self.g_next_mu[dst_slot] = mu;
-                self.g_next_ord[dst_slot] = self.sigma_tot[r];
+                self.g_next_ord[dst_slot] = ord;
                 self.g_next_disc_inv[dst_slot] = self.discrepancies[r].inv();
             }
         }
@@ -873,8 +946,13 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
             let dst_off = r * poly_stride;
 
             if delta_k == 0 {
-                self.f_next[dst_off..dst_off + poly_stride]
-                    .copy_from_slice(&self.f_cur[dst_off..dst_off + poly_stride]);
+                copy_active_apery_poly::<F>(
+                    &mut self.f_next[dst_off..dst_off + poly_stride],
+                    &self.f_cur[dst_off..dst_off + poly_stride],
+                    old_sigma,
+                    self.k_sigma,
+                    &plan.apery_set,
+                );
                 if self.has_test[r] && !self.discrepancies[r].is_zero() {
                     let beta = u - old_sigma;
                     let d_r = self.discrepancies[r];
@@ -948,16 +1026,21 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
         let b = F::BYTES;
         let strip_bytes = self.k_sigma * b;
 
-        self.f_next[dst_off..dst_off + poly_stride].fill(0);
         for (r2, &a_r2) in plan.apery_set.iter().enumerate().take(m1) {
-            if old_sigma < a_r2 {
+            if new_sigma < a_r2 {
                 continue;
             }
-            let len = (old_sigma - a_r2) / m1 + 1;
-            let src_start = dst_off + r2 * strip_bytes;
-            let dst_start = dst_off + r2 * strip_bytes + delta_k * b;
-            self.f_next[dst_start..dst_start + len * b]
-                .copy_from_slice(&self.f_cur[src_start..src_start + len * b]);
+            let strip_off = dst_off + r2 * strip_bytes;
+            if old_sigma < a_r2 {
+                let new_len = (new_sigma - a_r2) / m1 + 1;
+                self.f_next[strip_off..strip_off + new_len * b].fill(0);
+            } else {
+                let old_len = (old_sigma - a_r2) / m1 + 1;
+                self.f_next[strip_off..strip_off + delta_k * b].fill(0);
+                let dst_start = strip_off + delta_k * b;
+                self.f_next[dst_start..dst_start + old_len * b]
+                    .copy_from_slice(&self.f_cur[strip_off..strip_off + old_len * b]);
+            }
         }
 
         if u >= new_sigma
@@ -1064,7 +1147,14 @@ impl<F: FieldBuffer> AperyWorkspace<F> {
                 )
             };
 
-            dst_poly.fill(0);
+            for (r2, &a_r2) in plan.apery_set.iter().enumerate().take(m1) {
+                if sr < a_r2 {
+                    continue;
+                }
+                let dst_len = (sr - a_r2) / m1 + 1;
+                let off = r2 * strip_bytes;
+                dst_poly[off..off + dst_len * b].fill(0);
+            }
             for r2 in 0..m1 {
                 let a_r2 = plan.apery_set[r2];
                 if sigma_star < a_r2 {
@@ -1120,6 +1210,27 @@ fn is_maximal_in_err<F: FieldBuffer>(
         }
     }
     true
+}
+
+#[inline]
+fn copy_active_apery_poly<F: FieldBuffer>(
+    dst_poly: &mut [u8],
+    src_poly: &[u8],
+    ord: usize,
+    k_sigma: usize,
+    apery_set: &[usize],
+) {
+    let b = F::BYTES;
+    let m1 = apery_set.len();
+    let strip_bytes = k_sigma * b;
+    for (r2, &a_r2) in apery_set.iter().enumerate() {
+        if ord < a_r2 {
+            continue;
+        }
+        let len_bytes = ((ord - a_r2) / m1 + 1) * b;
+        let off = r2 * strip_bytes;
+        dst_poly[off..off + len_bytes].copy_from_slice(&src_poly[off..off + len_bytes]);
+    }
 }
 
 #[inline]

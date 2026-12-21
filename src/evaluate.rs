@@ -198,6 +198,30 @@ impl<F: FieldBuffer> SolveLadder<F> {
     }
 }
 
+/// Field inner product `sum(a[i] * b[i])` using an inline scalar loop below
+/// 16 bytes to avoid short-slice SIMD dispatch overhead (`nanithefkuc/fgf#242`).
+///
+/// Remove the short-slice branch once `fgf 4.5.2+` adds it upstream.
+#[inline]
+pub(crate) fn dot_product_fast<F: FieldBuffer>(a: &[u8], b: &[u8]) -> Elem<F> {
+    debug_assert_eq!(a.len(), b.len());
+    debug_assert_eq!(a.len() % F::BYTES, 0);
+    if a.len() < 16 {
+        let mut acc = Elem::<F>::ZERO;
+        for (x, y) in a.chunks_exact(F::BYTES).zip(b.chunks_exact(F::BYTES)) {
+            acc = acc.add(F::decode(x).mul(F::decode(y)));
+        }
+        acc
+    } else {
+        dot_product_simd::<F>(a, b)
+    }
+}
+
+#[inline(never)]
+fn dot_product_simd<F: FieldBuffer>(a: &[u8], b: &[u8]) -> Elem<F> {
+    ops::dot_product::<F>(a, b)
+}
+
 /// Extract all known syndromes `s_i = dot_product(Phi[i, .], word)` for `i in checks`.
 #[inline]
 pub(crate) fn extract_known_syndromes<F: FieldBuffer>(
@@ -208,7 +232,7 @@ pub(crate) fn extract_known_syndromes<F: FieldBuffer>(
 ) {
     out.clear();
     for &basis_idx in checks.known_indices() {
-        out.push(ops::dot_product::<F>(eval.basis_row(basis_idx), word));
+        out.push(dot_product_fast::<F>(eval.basis_row(basis_idx), word));
     }
 }
 
@@ -331,4 +355,75 @@ pub(crate) fn estimate_gfm_matrix_bytes<F: FieldBuffer>(
     let data = checked_mul(rows, stride, resource)?;
     let meta = checked_mul(rows, size_of::<usize>(), resource)?;
     checked_add(data, meta, resource)
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    use fgf::binary::{AES, Polynomial as BinaryPoly};
+    use fgf::prime::Mersenne31;
+    use fgf::{Elem, FieldElem, FiniteField};
+    use order_domain::eval::EvaluationTable;
+    use order_domain::params::Limits as OdLimits;
+
+    use super::*;
+
+    type Gf7 = FiniteField<7, 1>;
+    type Gf16 = FiniteField<2, 4, BinaryPoly<0x13>>;
+    type Gf64 = FiniteField<2, 6, BinaryPoly<0x43>>;
+    type Gf256 = FiniteField<2, 8, BinaryPoly<AES>>;
+
+    fn assert_dot_product_fast_parity<F: FieldBuffer>(modulus: u128) {
+        let mut a_elems = Vec::with_capacity(64);
+        let mut b_elems = Vec::with_capacity(64);
+        for i in 0..64usize {
+            let av = ((i as u128).wrapping_mul(17).wrapping_add(5)) % modulus;
+            let bv = ((i as u128).wrapping_mul(29).wrapping_add(11)) % modulus;
+            a_elems.push(Elem::<F>::from_index(av).expect("a"));
+            b_elems.push(Elem::<F>::from_index(bv).expect("b"));
+        }
+        let mut a_bytes = vec![0u8; 64 * F::BYTES];
+        let mut b_bytes = vec![0u8; 64 * F::BYTES];
+        ops::pack::<F>(&mut a_bytes, &a_elems);
+        ops::pack::<F>(&mut b_bytes, &b_elems);
+        for len in 0..=64usize {
+            let end = len * F::BYTES;
+            assert_eq!(
+                dot_product_fast::<F>(&a_bytes[..end], &b_bytes[..end]),
+                ops::dot_product::<F>(&a_bytes[..end], &b_bytes[..end]),
+                "parity mismatch for {} at len={len}",
+                F::NAME
+            );
+        }
+    }
+
+    #[test]
+    fn dot_product_fast_matches_fgf_across_fields_and_lengths() {
+        assert_dot_product_fast_parity::<Gf16>(16);
+        assert_dot_product_fast_parity::<Gf64>(64);
+        assert_dot_product_fast_parity::<Gf256>(256);
+        assert_dot_product_fast_parity::<Gf7>(7);
+        assert_dot_product_fast_parity::<Mersenne31>(0x7FFF_FFFF);
+    }
+
+    #[test]
+    fn solve_ladder_empty_zero_and_over_cap() {
+        let mut budget = 0usize;
+        let mut ladder0 = SolveLadder::<Gf7>::new(0, &mut budget, Limits::default()).expect("0");
+        let eval =
+            EvaluationTable::<Gf7>::from_rows(&[&[Elem::<Gf7>::ONE][..]], OdLimits::default())
+                .expect("eval");
+        let mut out = Vec::new();
+        ladder0
+            .solve_error_values(&eval, &[], &[], &[], &mut out)
+            .expect("tau == 0");
+        assert_eq!(out.len(), 0);
+        assert_eq!(
+            ladder0.solve_error_values(&eval, &[0], &[0], &[Elem::<Gf7>::ONE], &mut out),
+            Err(Error::DecodingFailed)
+        );
+        assert!(estimate_gfm_matrix_bytes::<Gf7>(4, 4, "test").is_ok());
+    }
 }
